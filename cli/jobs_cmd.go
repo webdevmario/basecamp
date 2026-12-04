@@ -172,11 +172,20 @@ func pendingNotification(state *jobsState, rep JobsReport) *notification {
 	return &notification{title: fmt.Sprintf("%d jobs need attention", len(fresh)), body: strings.Join(names, ", ")}
 }
 
+// notifierApp is the "Mac mini" notifier (notifier/install.sh): its own icon and a picture per project.
+const notifierApp = "~/Applications/Mac mini.app/Contents/MacOS/notify"
+
 func sendNotification(title, body string) error {
+	if app := expandHome(notifierApp); fileExists(app) {
+		if err := exec.Command(app, "--title", "basecamp", "--subtitle", title, "--body", body,
+			"--sound", "Submarine", "--image", "basecamp").Run(); err == nil {
+			return nil
+		}
+	}
 	// argv keeps quotes in the text from breaking the AppleScript
 	return exec.Command("osascript",
 		"-e", "on run argv",
-		"-e", `display notification (item 2 of argv) with title "basecamp" subtitle (item 1 of argv) sound name "Basso"`,
+		"-e", `display notification (item 2 of argv) with title "basecamp" subtitle (item 1 of argv) sound name "Submarine"`,
 		"-e", "end run",
 		title, body).Run()
 }

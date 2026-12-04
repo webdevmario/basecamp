@@ -19,6 +19,12 @@ Mac (paths, hostnames, keys, dotfile contents).
   `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab).
 - `docs/jobs.md`: how job status is decided, the status file convention, `jobs-config.json`.
 - `scripts/install-service.sh`: builds and installs the launchd jobs.
+- `notifier/`: the "Mac mini" notifier app (Swift, `install.sh` builds it into `~/Applications`).
+  Notifications with its own icon and a picture per project (`render.swift`) instead of Script
+  Editor's. `jobs_cmd.go` sends through it with the Submarine sound (Mario's pick, 2026-12-04) and
+  falls back to `osascript` when it isn't installed. borrowd uses it too. The first notification
+  after a new bundle id asks for permission; running the binary from outside an app bundle or from
+  /tmp is refused without a prompt.
 
 ## Running
 
