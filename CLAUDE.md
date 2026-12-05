@@ -100,11 +100,10 @@ Mac (paths, hostnames, keys, dotfile contents).
 
 ## Open work (as of 2026-12-05)
 
-0. **macOS and app settings** (branch `claude/macos-and-app-settings`, 2026-12-05): nightly
-   save now includes `macos/defaults.sh`, `apps/{loop,cleanshot,tableplus,transmit,rex}.sh`,
-   Ghostty's config and Rex's `init.lua`. Round-trip checked on the Mac mini (271 keys written
-   to scratch domains and read back identical). Not yet run on a second Mac. After merge:
-   `scripts/install-service.sh`, then `basecamp dotfiles save --push` and check the private repo.
+0. **macOS and app settings** (PR #10, merged and deployed 2026-12-05): the nightly save now
+   includes `macos/defaults.sh`, `apps/{loop,cleanshot,tableplus,transmit,rex}.sh`, Ghostty's
+   config and Rex's `init.lua`; first push was dotfiles commit 3839c4a. Next: run the restore on a
+   second Mac (`basecamp dotfiles init <url>`, `restore --apply`, then the printed `bash` lines).
 
 Earlier (as of 2026-11-24, evening):
 
