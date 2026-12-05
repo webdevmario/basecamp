@@ -105,8 +105,6 @@ Mac (paths, hostnames, keys, dotfile contents).
    Ghostty's config and Rex's `init.lua`. Round-trip checked on the Mac mini (271 keys written
    to scratch domains and read back identical). Not yet run on a second Mac. After merge:
    `scripts/install-service.sh`, then `basecamp dotfiles save --push` and check the private repo.
-   Empty scratch files `com.basecamp.rt*.plist` / `com.basecamp.scratchtest*.plist` were left in
-   `~/Library/Preferences` (and `ByHost`) by that check; safe to delete.
 
 Earlier (as of 2026-11-24, evening):
 
