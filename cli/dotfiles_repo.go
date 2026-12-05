@@ -252,7 +252,7 @@ func writeRepoReadme(env *dotEnv, files []*configFile) error {
 	b.WriteString("Keep this repo private. basecamp refuses files that look like they hold secrets, and never copies SSH keys.\n\n")
 	b.WriteString("## Restore on a new Mac\n\n")
 	b.WriteString("```bash\nbasecamp dotfiles init <this repo's git URL>\nbasecamp dotfiles restore          # shows what would change\nbasecamp dotfiles restore --apply  # writes files, backing up what it replaces\n```\n\n")
-	b.WriteString("Then install packages and extensions:\n\n```bash\n")
+	b.WriteString("Then install packages and extensions, and apply macOS and app settings (each settings script\nquits its app first; log out and back in afterwards):\n\n```bash\n")
 	for _, e := range env.Manifest {
 		if e.RestoreHint != "" {
 			b.WriteString(e.RestoreHint + "\n")

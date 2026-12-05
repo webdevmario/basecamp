@@ -21,6 +21,12 @@ export function generatePlaybook(data) {
     '  brew bundle --file=~/.basecamp/dotfiles/brew/Brewfile',
     'fi',
     '',
+    '# === macOS and app settings ===',
+    '# Scripts basecamp dotfiles saves nightly; each one quits its app first.',
+    'for f in ~/.basecamp/dotfiles/macos/defaults.sh ~/.basecamp/dotfiles/apps/*.sh; do',
+    '  [ -f "$f" ] && bash "$f"',
+    'done',
+    '',
   ];
 
   const vscode = data.categories?.find(c => c.id === 'vscode');
