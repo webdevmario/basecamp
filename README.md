@@ -105,7 +105,18 @@ basecamp keeps copies of your configs in a **private** git repo cloned at
 `~/.basecamp/dotfiles` (override with `BASECAMP_DOTFILES_DIR`): shell rc files,
 git and SSH config, iTerm2 preferences (as XML, following its custom prefs folder),
 VS Code and Zed settings, the gh and Claude Code config, a generated `Brewfile`
-and the VS Code extension list. The list lives in `cli/dotfiles.go`.
+and the VS Code extension list, plus macOS and app settings. The list lives in
+`cli/dotfiles.go`; the settings in `cli/dotfiles_prefs.go`.
+
+macOS settings (Dock and its apps, hot corners, Finder, keyboard, trackpad, mouse,
+text replacements, keyboard shortcuts, screenshots, menu bar, Stage Manager) and app
+settings (Loop, CleanShot X, TablePlus, Transmit, Rex) are saved as scripts of
+`defaults write` lines: `macos/defaults.sh` and `apps/<app>.sh`. Running one sets
+those keys and leaves everything else alone, so licenses and sign-ins already on the
+new Mac survive. Window positions, update checks, dates, binary blobs and any key
+named like a license, token or account are left out. Ghostty's config and Rex's
+`init.lua` are saved as files. Sandboxed apps (Amphetamine, Klack, Antinote) aren't:
+macOS keeps their settings where a nightly job can't read them.
 
 - Contents never go into this repo; only into the private one.
 - A file with anything that looks like a secret (tokens, `_authToken`, private keys,
@@ -120,5 +131,6 @@ basecamp dotfiles save --push
 ```
 
 On a new Mac: `basecamp dotfiles init <url>`, then `basecamp dotfiles restore --apply`
-(anything replaced is backed up to `~/.basecamp/backups/`), then the `brew bundle` and
-`code --install-extension` lines it prints.
+(anything replaced is backed up to `~/.basecamp/backups/`), then the `brew bundle`,
+`code --install-extension` and `bash macos/defaults.sh` / `bash apps/<app>.sh` lines it
+prints. Log out and back in after the macOS settings.

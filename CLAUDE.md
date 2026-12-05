@@ -17,6 +17,9 @@ Mac (paths, hostnames, keys, dotfile contents).
 - `web/`: React 19 + Vite. `App.jsx` (everything on screen), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
   `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab).
+- `cli/dotfiles.go` lists the config files saved; `cli/dotfiles_prefs.go` the macOS and app
+  settings, generated as `defaults write` scripts (`macos/defaults.sh`, `apps/<app>.sh`) by
+  reading `defaults export` with a small XML plist reader.
 - `docs/jobs.md`: how job status is decided, the status file convention, `jobs-config.json`.
 - `scripts/install-service.sh`: builds and installs the launchd jobs.
 - `notifier/`: the "Mac mini" notifier app (Swift, `install.sh` builds it into `~/Applications`).
@@ -63,6 +66,13 @@ Mac (paths, hostnames, keys, dotfile contents).
 - Global Packages lists npm globals for the current (default) nvm Node only, plus pip (skipped for
   Apple's `/usr/bin/pip3` and with pyenv) and cargo. npm and corepack are left out because they ship
   with Node. An empty tab can be accurate: on 2026-11-24 the manual and launchd scans both found none.
+- Settings scripts: system domains use hand-picked keys (they also hold caches and recents);
+  app domains keep every key except noise (`prefsNoise`: window frames, Sparkle, analytics,
+  dates) and anything named like a secret (`prefsSecretKey`, applied even to picked keys).
+  Data and date values are always dropped, and so are nested `*mod-date` keys (the Dock
+  rewrites them, which would mean a commit every night). Scripts write key by key, never
+  `defaults import`, so licenses on the target Mac survive. Sandboxed apps' containers are
+  off limits to a launchd job (privacy prompt), so Amphetamine, Klack and Antinote aren't saved.
 - Status values the UI understands: `active`, `current`, `running` (good), `outdated`, `stale`
   (count as issues and lower the score).
 
@@ -88,7 +98,17 @@ Mac (paths, hostnames, keys, dotfile contents).
 - Check a UI change at phone (375), laptop (1440) and wide (2560) widths. Headless Chrome won't
   go under 500px wide, so use the browser pane's mobile size for phones.
 
-## Open work (as of 2026-11-24, evening)
+## Open work (as of 2026-12-05)
+
+0. **macOS and app settings** (branch `claude/macos-and-app-settings`, 2026-12-05): nightly
+   save now includes `macos/defaults.sh`, `apps/{loop,cleanshot,tableplus,transmit,rex}.sh`,
+   Ghostty's config and Rex's `init.lua`. Round-trip checked on the Mac mini (271 keys written
+   to scratch domains and read back identical). Not yet run on a second Mac. After merge:
+   `scripts/install-service.sh`, then `basecamp dotfiles save --push` and check the private repo.
+   Empty scratch files `com.basecamp.rt*.plist` / `com.basecamp.scratchtest*.plist` were left in
+   `~/Library/Preferences` (and `ByHost`) by that check; safe to delete.
+
+Earlier (as of 2026-11-24, evening):
 
 Everything from the first passes is merged and deployed (PRs #1 to #4): `basecamp serve` on :3050,
 hourly scan, Jobs check every 15 minutes, dotfiles saved and pushed at 03:00. The first Jobs scan's

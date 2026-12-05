@@ -38,7 +38,7 @@ type configEntry struct {
 
 const vscodeUser = "Library/Application Support/Code/User"
 
-var configManifest = []configEntry{
+var configManifest = append([]configEntry{
 	{ID: "zshrc", Label: ".zshrc", Group: "Shell", Source: ".zshrc", RepoPath: "shell/.zshrc"},
 	{ID: "zprofile", Label: ".zprofile", Group: "Shell", Source: ".zprofile", RepoPath: "shell/.zprofile"},
 	{ID: "zshenv", Label: ".zshenv", Group: "Shell", Source: ".zshenv", RepoPath: "shell/.zshenv"},
@@ -81,7 +81,7 @@ var configManifest = []configEntry{
 	{ID: "curlrc", Label: ".curlrc", Group: "Tools", Source: ".curlrc", RepoPath: "tools/.curlrc"},
 	{ID: "claude-settings", Label: "Claude Code settings", Group: "Tools", Source: ".claude/settings.json", RepoPath: "claude/settings.json"},
 	{ID: "claude-md", Label: "Claude Code CLAUDE.md", Group: "Tools", Source: ".claude/CLAUDE.md", RepoPath: "claude/CLAUDE.md"},
-}
+}, prefsManifest()...)
 
 // maxConfigSize skips anything bigger; config files are small and big files are usually caches.
 const maxConfigSize = 2 << 20
