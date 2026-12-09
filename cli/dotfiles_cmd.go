@@ -271,11 +271,18 @@ func scheduleNightly(env *dotEnv, remove bool, at string) error {
 	return nil
 }
 
+// nightlyPlist starts the binary through /bin/bash, like basecamp's other jobs, rather than
+// naming it as the program. launchd remembers the code signature of a program it starts directly,
+// and the binary is ad-hoc signed, so every rebuild (install-service.sh) left this job refusing to
+// spawn (exit 78, "spawn failed") until it was booted out and loaded again. Through bash the program
+// launchd checks is /bin/bash, which never changes. Missed saves Dec 7 to 9, 2026.
 func nightlyPlist(bin, repo, logPath string, hour, minute int) string {
 	esc := func(s string) string {
 		r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 		return r.Replace(s)
 	}
+	// Single-quote the path for the shell; a ' inside it becomes '\''.
+	cmd := "exec '" + strings.ReplaceAll(bin, "'", `'\''`) + "' dotfiles save --push"
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -283,7 +290,7 @@ func nightlyPlist(bin, repo, logPath string, hour, minute int) string {
   <key>Label</key><string>%s</string>
   <key>ProgramArguments</key>
   <array>
-    <string>%s</string><string>dotfiles</string><string>save</string><string>--push</string>
+    <string>/bin/bash</string><string>-c</string><string>%s</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
@@ -299,5 +306,5 @@ func nightlyPlist(bin, repo, logPath string, hour, minute int) string {
   <key>StandardErrorPath</key><string>%s</string>
 </dict>
 </plist>
-`, dotfilesJobLabel, esc(bin), esc(repo), hour, minute, esc(logPath), esc(logPath))
+`, dotfilesJobLabel, esc(cmd), esc(repo), hour, minute, esc(logPath), esc(logPath))
 }
