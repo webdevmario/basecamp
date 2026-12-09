@@ -52,6 +52,11 @@ Mac (paths, hostnames, keys, dotfile contents).
 
 - launchd jobs get a bare environment. Both plists source `~/.nvm/nvm.sh` and set PATH (Homebrew,
   `/usr/local/bin` for `code`) and `SHELL`, or the scan misses nvm Node, brew and VS Code.
+- Every launchd job starts through `/bin/bash`, never the basecamp binary itself. The binary is
+  ad-hoc signed and launchd remembers the signature of a program it starts directly, so after a
+  rebuild such a job stops spawning (exit 78, "spawn failed"). That hit `com.basecamp-dotfiles`
+  from 2026-12-07 to 12-09 (fixed in PR #13). `install-service.sh` does not rewrite the dotfiles
+  job: after changing `nightlyPlist`, run `~/.basecamp/app/basecamp dotfiles schedule --at 03:00`.
 - `run()` in `helpers.go` kills any command after 60s (`commandTimeout`), so a hung tool (an
   `osascript` permission prompt) leaves that category short instead of hanging the scan.
 - Notes live in `~/.basecamp/notes.json` (`notes_http.go`); `useNotes()` in `web/src/notes.js`

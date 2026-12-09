@@ -326,7 +326,8 @@ func TestNightlyPlist(t *testing.T) {
 	p := nightlyPlist("/Users/x/.basecamp/app/basecamp", "/Users/x/.basecamp/dotfiles", "/Users/x/log & more.log", 3, 0)
 	for _, want := range []string{
 		"<string>com.basecamp-dotfiles</string>",
-		"<string>save</string><string>--push</string>",
+		// Through bash, so a rebuilt binary doesn't leave the job unable to spawn.
+		"<string>/bin/bash</string><string>-c</string><string>exec '/Users/x/.basecamp/app/basecamp' dotfiles save --push</string>",
 		"<key>Hour</key><integer>3</integer>",
 		"log &amp; more.log",
 	} {
@@ -340,5 +341,28 @@ func TestNightlyPlist(t *testing.T) {
 		if out, err := exec.Command("plutil", "-lint", f).CombinedOutput(); err != nil {
 			t.Fatalf("plutil -lint: %s", out)
 		}
+	}
+}
+
+// The bash command must hand the path to the shell intact, whatever it holds.
+func TestNightlyPlistQuotesPath(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "it's & <odd>")
+	os.MkdirAll(dir, 0o755)
+	bin := filepath.Join(dir, "basecamp")
+	os.WriteFile(bin, []byte("#!/bin/sh\necho \"args: $*\"\n"), 0o755)
+	f := filepath.Join(t.TempDir(), "job.plist")
+	os.WriteFile(f, []byte(nightlyPlist(bin, "/r", "/l", 3, 0)), 0o644)
+	if _, err := exec.LookPath("plutil"); err != nil {
+		t.Skip("needs plutil")
+	}
+	js, err := exec.Command("plutil", "-convert", "json", "-o", "-", f).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var job struct{ ProgramArguments []string }
+	json.Unmarshal(js, &job)
+	out, err := exec.Command(job.ProgramArguments[0], job.ProgramArguments[1:]...).CombinedOutput()
+	if err != nil || strings.TrimSpace(string(out)) != "args: dotfiles save --push" {
+		t.Fatalf("ran %q: %v %s", job.ProgramArguments, err, out)
 	}
 }
