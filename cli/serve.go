@@ -34,6 +34,12 @@ func runServe(addr, webDir, dataDir string) {
 	})
 
 	mux.HandleFunc("POST /api/scan", func(w http.ResponseWriter, r *http.Request) {
+		// Same guard as the dotfiles save: a custom header needs a CORS preflight, which this
+		// server never answers, so another web page can't start a scan.
+		if r.Header.Get("X-Basecamp") == "" {
+			http.Error(w, "missing X-Basecamp header", http.StatusForbidden)
+			return
+		}
 		if !scanMu.TryLock() {
 			http.Error(w, "a scan is already running", http.StatusConflict)
 			return
