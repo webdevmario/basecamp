@@ -1,9 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useEscape } from './components';
 
 export default function NoteModal({ item, categoryId, userNote, onClose, onSave }) {
   const [val, setVal] = useState(userNote || '');
   const ref = useRef(null);
-  useEffect(() => { setTimeout(() => ref.current?.focus(), 50); }, []);
+  useEffect(() => {
+    const t = setTimeout(() => ref.current?.focus(), 50);
+    return () => clearTimeout(t);
+  }, []);
+  useEscape(onClose);
 
   if (!item) return null;
 

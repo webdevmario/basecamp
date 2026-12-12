@@ -1,4 +1,16 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+
+// Calls onEscape when Escape is pressed (not while an IME is composing text).
+export function useEscape(onEscape, active = true) {
+  const cb = useRef(onEscape);
+  cb.current = onEscape;
+  useEffect(() => {
+    if (!active) return;
+    const onKey = e => { if (e.key === 'Escape' && !e.isComposing) cb.current(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+}
 
 const STATUS_CONFIG = {
   active:  { color: 'var(--green)', bg: 'rgba(52,211,153,0.1)', label: 'OK' },
@@ -72,7 +84,7 @@ export function PlaybookActions({ script, hostname }) {
       download: `basecamp-playbook-${(hostname || 'mac').toLowerCase()}.sh`,
     });
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000); // Safari cancels the download if it's revoked at once
   };
   return (
     <div style={{ display: 'flex', gap: '0.625rem', marginBottom: '1rem' }}>

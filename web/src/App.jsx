@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { ScoreRing, StatusBadge, INSIGHT_ICONS, PlaybookActions } from './components';
+import { ScoreRing, StatusBadge, INSIGHT_ICONS, PlaybookActions, useEscape } from './components';
 import { assessCategory, globalHealth, totalIssues } from './health';
 import { generatePlaybook } from './playbook';
-import { useNotes, getNote, setNote } from './notes';
+import { useNotes, getNote } from './notes';
 import NoteModal from './NoteModal';
 import VersionDetail from './VersionDetail';
 import ConfigsView from './ConfigsView';
@@ -23,12 +23,14 @@ export default function App() {
   const [filterIssues, setFilterIssues] = useState(false);
   const [showPlaybook, setShowPlaybook] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState(null);
   const [modalItem, setModalItem] = useState(null);
   const [versionItem, setVersionItem] = useState(null);
-  const [notes, setNotes] = useNotes();
+  const [notes, saveNote, notesError] = useNotes();
   const [showJobs, setShowJobs] = useState(() => window.location.hash === '#jobs');
   const [navOpen, setNavOpen] = useState(false); // the sidebar drawer on phones
   const jobs = useJobs();
+  useEscape(() => setNavOpen(false), navOpen);
   useEffect(() => {
     const onHash = () => setShowJobs(window.location.hash === '#jobs');
     window.addEventListener('hashchange', onHash);
@@ -76,19 +78,25 @@ export default function App() {
   const playbook = useMemo(() => data ? generatePlaybook(data) : '', [data]);
 
   const handleSaveNote = (value) => {
-    if (!modalItem) return;
-    const next = setNote(notes, activeCat, modalItem.name, value);
-    setNotes(next);
+    if (modalItem) saveNote(activeCat, modalItem.name, value);
   };
 
   // Asks basecamp serve to scan now; without a server, just reloads the last scan.
   const runScan = () => {
+    if (scanning) return;
     setScanning(true);
-    fetch('/api/scan', { method: 'POST' })
+    setScanError(null);
+    fetch('/api/scan', { method: 'POST', headers: { 'X-Basecamp': '1' } })
       .then(r => r.ok ? r : fetch('/scan.json', { cache: 'no-store' }))
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(d => { setData(d); setScanning(false); })
-      .catch(() => setScanning(false));
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+      .then(d => {
+        setData(d);
+        setError(null);
+        // The first scan (or one that dropped a category) needs a category to show.
+        setActiveCat(cur => cur === 'configs' || d.categories?.some(c => c.id === cur) ? cur : d.categories?.[0]?.id ?? null);
+      })
+      .catch(err => setScanError(`Scan failed (${err.message}). Is basecamp serve running?`))
+      .finally(() => setScanning(false));
   };
 
   if (loading) {

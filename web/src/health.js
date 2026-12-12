@@ -1,10 +1,16 @@
+// Whole-number health score. Rounds down, so 1 issue in 300 items shows 99, never a 100
+// next to "1 to review".
+export function percent(good, total) {
+  return total > 0 ? Math.floor((good / total) * 100) : 100;
+}
+
 export function assessCategory(cat) {
   const items = cat.items || [];
   const total = items.length;
   const stale = items.filter(i => i.status === 'stale').length;
   const outdated = items.filter(i => i.status === 'outdated').length;
   const good = total - stale - outdated;
-  const score = total > 0 ? Math.round((good / total) * 100) : 100;
+  const score = percent(good, total);
   const insights = [];
 
   if (cat.id === 'dotfiles') {
@@ -54,7 +60,7 @@ export function assessCategory(cat) {
 export function globalHealth(categories, healthMap) {
   const all = categories.flatMap(c => c.items || []);
   const good = all.filter(i => !['stale', 'outdated'].includes(i.status)).length;
-  return all.length > 0 ? Math.round((good / all.length) * 100) : 100;
+  return percent(good, all.length);
 }
 
 export function totalIssues(categories, healthMap) {

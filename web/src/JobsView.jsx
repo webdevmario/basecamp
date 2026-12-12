@@ -285,7 +285,8 @@ function JobRow({ job, open, onToggle }) {
 }
 
 function SnapshotChips({ snap, compact }) {
-  const age = snap.error ? null : snap.ageHours < 36 ? `${Math.round(snap.ageHours)} h old` : `${(snap.ageHours / 24).toFixed(1)} days old`;
+  const hours = snap.ageHours ?? 0; // older jobs.json leaves out 0
+  const age = snap.error ? null : hours < 36 ? `${Math.round(hours)} h old` : `${(hours / 24).toFixed(1)} days old`;
   const off = snap.offsite && OFFSITE[snap.offsite];
   return (
     <span style={{ display: 'inline-flex', gap: '0.375rem', alignItems: 'center' }}>

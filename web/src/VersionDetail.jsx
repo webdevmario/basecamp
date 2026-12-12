@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { splitPkg } from './playbook';
+import { useEscape } from './components';
 
 export default function VersionDetail({ item, onClose }) {
   const [activeIdx, setActiveIdx] = useState(0);
+  useEscape(onClose);
 
   if (!item?.versions) return null;
 
@@ -27,13 +29,13 @@ export default function VersionDetail({ item, onClose }) {
   } else {
     const allNames = [...new Set([...Object.keys(primaryPkgs), ...Object.keys(selectedPkgs)])].sort();
     rows = allNames.map(name => {
-      const inCurrent = primaryPkgs[name] || null;
-      const inSelected = selectedPkgs[name] || null;
+      const inCurrent = name in primaryPkgs;
+      const inSelected = name in selectedPkgs;
       let status = 'installed';
       if (inCurrent && !inSelected) status = 'missing';
       else if (!inCurrent && inSelected) status = 'extra';
-      else if (inCurrent && inSelected && inCurrent !== inSelected) status = 'differs';
-      return { name, version: inSelected, currentVersion: inCurrent, status };
+      else if (primaryPkgs[name] && selectedPkgs[name] && primaryPkgs[name] !== selectedPkgs[name]) status = 'differs';
+      return { name, version: inSelected ? selectedPkgs[name] : null, currentVersion: primaryPkgs[name], status };
     });
   }
 
