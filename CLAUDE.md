@@ -126,6 +126,12 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-12)
 
+0000. **Named launchers** (2026-12-12, branch `claude/named-agents`): System Settings' Login Items
+      listed every agent that starts `/bin/bash` as "bash". basecamp's jobs now start a symlink to
+      bash named after the job (`~/.local/libexec/launchers/basecamp-jobs`, `cli/launcher.go`, the
+      `launcher` function in `scripts/install-service.sh`). The Jobs page notes any agent that still
+      starts a bare shell; devkit's `name-agents --apply` fixes the rest (devkit PR #3).
+
 000. **Projects page** (2026-12-12, branch `claude/projects-page`): git repos in the project folders
      and the work only on this Mac (uncommitted, unpushed, no remote, not in git) plus tidy-up
      commands. Mario's folders go in `~/.basecamp/projects-config.json` on the Mac, never in this

@@ -310,6 +310,10 @@ func (p plistAgent) program() string {
 	return ""
 }
 
+// bareShells are the programs that make an agent show up in System Settings' Login Items under
+// the shell's name instead of its own. A symlink named after the job fixes that (see launcher.go).
+var bareShells = map[string]bool{"/bin/bash": true, "/bin/zsh": true, "/bin/sh": true}
+
 func isThirdParty(label string, p plistAgent, prefixes []string) bool {
 	for _, pre := range prefixes {
 		if strings.HasPrefix(label, pre) {
@@ -1056,6 +1060,9 @@ func buildJobsReport(env jobsEnv) JobsReport {
 			Notes:    []Note{},
 			Errors:   []string{},
 			Warnings: []string{},
+		}
+		if prog := agent.program(); bareShells[prog] {
+			addNote(&j, "info", fmt.Sprintf("listed as %q in Login Items: give it a named launcher with devkit's name-agents --apply", filepath.Base(prog)))
 		}
 		switch j.Kind {
 		case "calendar":

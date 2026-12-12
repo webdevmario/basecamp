@@ -66,6 +66,17 @@ rm -rf "$APP/web" && mv "$APP/web.new" "$APP/web"
 ENV_PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 PRELUDE='source "$HOME/.nvm/nvm.sh" >/dev/null 2&gt;&amp;1; '
 
+# Each job starts bash through a symlink named after it, so System Settings' Login Items lists it
+# as "basecamp-jobs" and so on instead of "bash" (same shell, same access; see cli/launcher.go).
+LAUNCHERS="$HOME/.local/libexec/launchers"
+mkdir -p "$LAUNCHERS"
+launcher() { # label -> path of its launcher (plain /bin/bash if the name is taken by something else)
+  local link="$LAUNCHERS/${1#com.}"
+  if [ -L "$link" ] && [ "$(readlink "$link")" != /bin/bash ]; then echo /bin/bash; return; fi
+  [ -L "$link" ] || ln -s /bin/bash "$link"
+  echo "$link"
+}
+
 plist() { # label, command, extra keys
   cat >"$AGENTS/$1.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
@@ -75,7 +86,7 @@ plist() { # label, command, extra keys
   <key>Label</key><string>$1</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/bash</string><string>-c</string>
+    <string>$(launcher "$1")</string><string>-c</string>
     <string>${PRELUDE}exec $2</string>
   </array>
   <key>EnvironmentVariables</key>
