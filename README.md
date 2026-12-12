@@ -77,9 +77,9 @@ live scan and notes.
 | Route | Description |
 |---|---|
 | `GET /scan.json` | The latest scan |
-| `POST /api/scan` | Scan now, save it, return it (the dashboard's Run Scan button) |
+| `POST /api/scan` | Scan now, save it, return it (the dashboard's Run scan button). Needs an `X-Basecamp` header |
 | `GET /api/health` | `{"ok": true, "scanUpdated": ...}` |
-| `GET` / `PUT /api/notes` | Per-item notes, stored in `~/.basecamp/notes.json` |
+| `GET` / `PATCH` / `PUT /api/notes` | Per-item notes, stored in `~/.basecamp/notes.json`. `PATCH` merges the notes sent (an empty note deletes it); `PUT` replaces them all |
 | `GET /api/dotfiles` | Status of every saved config, with diffs |
 | `POST /api/dotfiles/save` | Save changed configs, commit and push (needs an `X-Basecamp` header) |
 | `GET /jobs.json` | The latest jobs report (Jobs tab) |

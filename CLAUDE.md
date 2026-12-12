@@ -14,7 +14,8 @@ Mac (paths, hostnames, keys, dotfile contents).
   returns a `Category`), `types.go` (JSON shape), `helpers.go` (`run`, `runLines`, file helpers),
   `serve.go` (HTTP server). Jobs: `scan_jobs.go` (plists, launchctl, logs, snapshots, status
   rules), `jobs_cmd.go` (`basecamp jobs`, notify-once state), `jobs_http.go` (routes).
-- `web/`: React 19 + Vite. `App.jsx` (everything on screen), `health.js` (scores and observations),
+- `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
+  Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
   `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab).
 - `cli/dotfiles.go` lists the config files saved; `cli/dotfiles_prefs.go` the macOS and app
@@ -33,7 +34,8 @@ Mac (paths, hostnames, keys, dotfile contents).
 
 - Live: http://shady-mac-mini.taila545c3.ts.net:3050 (Springboard tile "basecamp").
 - launchd `com.basecamp`: `basecamp serve` on :3050, KeepAlive. Serves `~/.basecamp/app/web`,
-  `GET /scan.json` from `~/.basecamp/scan.json`, `POST /api/scan` (rescan now), `GET /api/health`.
+  `GET /scan.json` from `~/.basecamp/scan.json`, `POST /api/scan` (rescan now; needs the
+  `X-Basecamp` header, like the dotfiles save), `GET /api/health`.
 - launchd `com.basecamp-scan`: `basecamp scan -o ~/.basecamp/scan.json` at load and every hour.
 - launchd `com.basecamp-jobs`: `basecamp jobs -launchd` at load and every 15 min into
   `~/.basecamp/jobs.json`; one macOS notification per new failure (state in `jobs-state.json`).
@@ -47,6 +49,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   them to `~/.basecamp/app` (so removing a worktree never breaks the service) and reloads both jobs.
   `--remove` uninstalls and keeps `~/.basecamp`.
 - Dev: `cd cli && go build -o basecamp . && ./basecamp scan --pretty`; `cd web && npm run dev`.
+- Checks: `cd cli && go vet ./... && go test ./...`; `cd web && npm test && npm run build`.
 
 ## Gotchas
 
@@ -59,7 +62,9 @@ Mac (paths, hostnames, keys, dotfile contents).
   job: after changing `nightlyPlist`, run `~/.basecamp/app/basecamp dotfiles schedule --at 03:00`.
 - `run()` in `helpers.go` kills any command after 60s (`commandTimeout`), so a hung tool (an
   `osascript` permission prompt) leaves that category short instead of hanging the scan.
-- Notes live in `~/.basecamp/notes.json` (`notes_http.go`); `useNotes()` in `web/src/notes.js`
+- Notes live in `~/.basecamp/notes.json` (`notes_http.go`). The page saves one note at a time with
+  `PATCH /api/notes` (merged on the server, empty deletes), so devices don't overwrite each other;
+  a corrupt file is moved to `notes.json.bad`. `useNotes()` in `web/src/notes.js`
   moves a browser's old localStorage notes up on first load, and falls back to localStorage
   when no server answers.
 - The dashboard is served over plain http, so `navigator.clipboard` may be missing or refuse;
@@ -81,29 +86,52 @@ Mac (paths, hostnames, keys, dotfile contents).
 - Status values the UI understands: `active`, `current`, `running` (good), `outdated`, `stale`
   (count as issues and lower the score).
 
-## UI conventions (2026-11-24, matched to borrowd, Stacks, Financial Insider, Papers)
+## Design and usability rules (2026-12-11 usability pass)
 
+Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`, **dark mode only**
+(Mario picked practical on 2026-12-11). The tokens are at the top of `web/src/styles.css`.
+
+- Colours: only the practical semantic tokens (`--text-strong`, `--text-weak`, `--stroke-weak`,
+  `--fill-success-weak`, `--background-raised` ...). The accent (`--text-brand`, `--fill-brand-strong`,
+  #A3B2FF) is only for things you can tap and the selected nav item; badges and headings stay neutral.
+- Status always has an icon as well as a colour: `<Badge tone>` (success, warning, error,
+  information, neutral) adds the tone's Lucide icon; status lines use `<Alert tone>`.
+- Icons are Lucide outline (`lucide-react`), `ICON` / `ICON_SM` in `components.jsx`. Category icons
+  are mapped by id in `CategoryIcon`; the emoji in scan.json are ignored.
+- Type: Inter 400/600, `--font-mono` (ui-monospace) for names and paths. The scale is core's with the
+  x1.125 ratio: `--text-tiny` 14, `--text-small` 16 (default), `--text-body` 18 (button labels),
+  `--text-h4` 20, `--text-h2` 28 (page titles). Nothing under 14px, including the score ring's number
+  (HTML text over the SVG, so it can't shrink).
 - Size everything in rem, never px, so it grows with the root: 16px on phones and laptops, 17px
-  from 1280px wide, 18px from 1600px (`styles.css`, the same rule as borrowd). Only 1-2px hairlines
-  stay px.
-- Text uses the type scale in `styles.css`: `fontSize: 'var(--text-sm)'` (xs 12, sm 14, base 16,
-  lg 18, xl 20, 2xl 24, Tailwind's steps). Body and nav are `base`, secondary lines `sm`,
-  uppercase labels and badges `xs`, page titles `2xl`. Nothing smaller than `xs`.
-- Styles stay inline (no Tailwind here); anything that needs a breakpoint is a class in
-  `styles.css`: `.shell/.sidebar/.main/.topbar` (phones get a top bar and the sidebar as a drawer),
-  `.page` (padding, 112rem cap), `.page-head`, `.btn`/`.btn-primary`/`.btn-quiet`, `.icon-btn`,
-  `.nav-btn`, `.modal-scrim`/`.modal` (bottom sheet on phones), and the row grids `.item-grid`,
-  `.file-grid`, `.job-grid` with `a-*` areas that restack under 768px. Inline styles win over
-  classes, so don't set a class's property inline too.
-- Phones (under 768px): tap targets at least `--tap` (44px), table headers hidden, rows stack.
-- Colors: Financial Insider and Papers neutrals (`--bg #0f1117`, `--card #181a24`,
-  `--border #2a2d3e`) with basecamp's indigo accent. Dark only.
-- Nothing moves after a tap (borrowd's rule): busy buttons keep their label, dimmed with
-  `aria-busy`; a label that changes reserves the longer width (Copy/Copied).
-- Check a UI change at phone (375), laptop (1440) and wide (2560) widths. Headless Chrome won't
-  go under 500px wide, so use the browser pane's mobile size for phones.
+  from 1280px wide, 18px from 1600px. Only hairlines stay px.
+- Every target is at least 48px (`--tap`). Buttons: `.btn` (secondary), `.btn-primary` (one per
+  screen at most), `.btn-tertiary`; all get `.interactive` for the hover and press state layers.
+  Focus rings come from `:focus-visible` in `styles.css`; don't remove outlines.
+- Rows that open something (jobs, configs, runtimes with several versions) spread `clickable()` from
+  `components.jsx`, so Enter and Space work and they can be tabbed to. Buttons inside them stop
+  propagation.
+- Dialogs use `<Modal>`: Escape, the scrim and the X close it, Tab stays inside, focus goes back to
+  the opener. Labels sit above fields with the hint between; no placeholder text.
+- Nothing moves after a tap: busy buttons keep their label with `aria-busy` (dimmed, icon spins); a
+  label that changes reserves the longer width (Copy script/Copied).
+- No disabled buttons: hide an action that can't run (Configs' Save when nothing changed) and say why.
+- Copy: sentence case, verb + noun labels (Run scan, Save note, Reload jobs), errors say what to do.
+  Category names come from the Go scanners (`Label:`), also in sentence case.
+- Phones (under 768px): top bar plus the sidebar as a drawer (Escape closes it); table headers hidden,
+  rows restack (`.item-grid`, `.file-grid`, `.job-grid`, `.pkg-grid` areas); dialogs are bottom sheets.
+- Check with the audit: `node ~/Documents/claude/projects/design-md/tools/ui-audit.cjs <url> --steps
+  <steps>`. The 2026-12-11 walkthrough covers every screen; only the Configs checkbox (26px, inside a
+  48px label) is flagged, by design.
 
-## Open work (as of 2026-12-05)
+## Open work (as of 2026-12-11)
+
+00. **Usability pass** (2026-12-11, branch `claude/usability-pass`): practical restyle, bug fixes
+    (notes merge per key via `PATCH /api/notes`, first Run scan, Escape, setup script loading
+    nvm/pyenv/brew, run-count reset, unsent notifications retried), `npm test` (vitest). After merge:
+    deploy with `scripts/install-service.sh`, then check the live page at :3050 is the new build.
+    Not done, ideas for Mario: a light mode (practical has one), a "Delete note" button (saving an
+    empty note deletes it today).
+
 
 0. **macOS and app settings** (PR #10, merged and deployed 2026-12-05): the nightly save now
    includes `macos/defaults.sh`, `apps/{loop,cleanshot,tableplus,transmit,rex}.sh`, Ghostty's
@@ -127,7 +155,7 @@ Springboard's plist); on 2026-11-24 it reported all 23 jobs fine.
    downloads).
 
 UI pass (2026-11-24, branch `claude/ui-pass-b919b3`): bigger rem-based sizing, phone layout, see
-UI conventions above.
+the design and usability rules above.
 
 Decided, so don't redo: no Homebrew section (Mario, 2026-11-24: the Homebrew app,
 `/Applications/Homebrew.app`, manages and updates packages). The Brewfile stays in the dotfiles
