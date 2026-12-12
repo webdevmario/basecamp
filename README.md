@@ -70,6 +70,7 @@ live scan and notes.
 | `basecamp dotfiles save [--push]` | Copy changed configs into the private repo and commit |
 | `basecamp dotfiles restore [--apply]` | Copy saved configs back (dry run without `--apply`) |
 | `basecamp dotfiles schedule` | Save and push every night at 03:00 (launchd) |
+| `basecamp projects [-pretty]` | Check the git repos in your project folders (see Projects below) |
 | `basecamp jobs` | Check scheduled jobs and backups into `~/.basecamp/jobs.json` ([docs/jobs.md](docs/jobs.md)) |
 
 ## Server API
@@ -83,6 +84,7 @@ live scan and notes.
 | `GET /api/dotfiles` | Status of every saved config, with diffs |
 | `POST /api/dotfiles/save` | Save changed configs, commit and push (needs an `X-Basecamp` header) |
 | `GET /jobs.json` | The latest jobs report (Jobs tab) |
+| `GET /api/projects` | The Projects page: every repo, checked live (about a second) |
 | `GET /api/jobs/status` | One green/red answer for Springboard, CORS open |
 
 ## Dashboard
@@ -96,7 +98,22 @@ live scan and notes.
 - **Jobs** (`/#jobs`): every scheduled LaunchAgent, its last run and result, a timeline of the
   night, log tails, and whether each backup is fresh and reaches the offsite image. See
   [docs/jobs.md](docs/jobs.md).
-- **Export Playbook**: a bash script that reinstalls your Homebrew packages (from the saved Brewfile), VS Code extensions, macOS
+- **Projects** (`/#projects`): every git repo in your project folders, and the work in it that
+  exists only on this Mac: uncommitted changes (in the checkout or any worktree), commits on no
+  remote, repos with no remote, folders not in git. It also lists what to tidy (merged branches,
+  worktrees on merged branches or whose folder is gone, stashes, a branch behind its remote) with
+  terminal commands that only remove what is merged or already on a remote. Read-only and offline:
+  basecamp never fetches, commits or deletes. Say where the repos are in
+  `~/.basecamp/projects-config.json`:
+
+  ```json
+  { "roots": ["~/Developer"], "ignore": ["old-experiment"], "localOnly": ["private-notes"] }
+  ```
+
+  `localOnly` folders are kept off any remote on purpose, so having no remote (or not being in
+  git) is noted but not flagged. Without
+  the file it looks in `~/Developer`, `~/Projects`, `~/code` and `~/src`.
+- **Setup playbook**: a bash script that reinstalls your Homebrew packages (from the saved Brewfile), VS Code extensions, macOS
   defaults and runtimes. Copy it or download it as a `.sh`.
 
 ## Configs (dotfiles)

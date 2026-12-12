@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowUp, Check, CircleCheck, CircleDashed, CircleX, Clock, Code, Copy, Download, Eraser, Eye,
-  FolderGit2, Info, KeyRound, Layers, Monitor, Package, Play, ScrollText, Server, ShieldAlert,
+  FolderGit2, GitBranch, Info, KeyRound, Layers, Monitor, Package, Play, ScrollText, Server, ShieldAlert,
   Terminal, TriangleAlert, Type, X,
 } from 'lucide-react';
 
@@ -13,6 +13,7 @@ export const ICON_SM = { size: '1rem', strokeWidth: 2, 'aria-hidden': true };
 const CATEGORY_ICONS = {
   dotfiles: Terminal, vscode: Code, versions: Layers, globals: Package, fonts: Type,
   macos: Monitor, security: KeyRound, services: Server, jobs: Clock, configs: FolderGit2, playbook: ScrollText,
+  projects: GitBranch,
 };
 export function CategoryIcon({ id, ...props }) {
   const Icon = CATEGORY_ICONS[id] || CircleDashed;
@@ -137,28 +138,40 @@ export function clickable(onActivate, expanded) {
 }
 
 // Copy and download buttons for the generated setup playbook.
-export function PlaybookActions({ script, hostname }) {
+/** Copies text; plain http over the tailnet isn't a secure context, so falls back to execCommand. */
+export function copyText(text) {
+  return new Promise((resolve, reject) => {
+    const fallback = () => {
+      const ta = Object.assign(document.createElement('textarea'), { value: text });
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      ok ? resolve() : reject(new Error('copy failed'));
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(resolve, fallback);
+    else fallback();
+  });
+}
+
+/** A button that copies text and says "Copied" for a moment. It reserves its width so nothing shifts. */
+export function CopyButton({ text, label = 'Copy', minWidth = '10.5rem', className = 'btn interactive' }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const copy = () => {
-    const done = () => {
-      setCopied(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 1500);
-    };
-    // Plain http over the tailnet isn't a secure context, so there may be no Clipboard API,
-    // or it may refuse: fall back to the old textarea copy.
-    const fallback = () => {
-      const ta = Object.assign(document.createElement('textarea'), { value: script });
-      document.body.appendChild(ta);
-      ta.select();
-      if (document.execCommand('copy')) done();
-      ta.remove();
-    };
-    if (navigator.clipboard) navigator.clipboard.writeText(script).then(done, fallback);
-    else fallback();
-  };
+  const copy = () => copyText(text).then(() => {
+    setCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 1500);
+  }, () => {});
+  return (
+    <button className={className} onClick={copy} style={{ minWidth }}>
+      {copied ? <Check {...ICON} /> : <Copy {...ICON} />}{copied ? 'Copied' : label}
+    </button>
+  );
+}
+
+export function PlaybookActions({ script, hostname }) {
   const download = () => {
     const url = URL.createObjectURL(new Blob([script], { type: 'text/x-shellscript' }));
     const a = Object.assign(document.createElement('a'), {
@@ -170,10 +183,7 @@ export function PlaybookActions({ script, hostname }) {
   };
   return (
     <div className="button-row" style={{ marginBottom: '1.5rem' }}>
-      {/* Copy reserves the width of "Copied" so the row doesn't shift */}
-      <button className="btn interactive" onClick={copy} style={{ minWidth: '10.5rem' }}>
-        {copied ? <Check {...ICON} /> : <Copy {...ICON} />}{copied ? 'Copied' : 'Copy script'}
-      </button>
+      <CopyButton text={script} label="Copy script" />
       <button className="btn interactive" onClick={download}><Download {...ICON} />Download script</button>
     </div>
   );
