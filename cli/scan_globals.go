@@ -103,7 +103,7 @@ func scanGlobalPackages() Category {
 
 	return Category{
 		ID:    "globals",
-		Label: "Global Packages",
+		Label: "Global packages",
 		Icon:  "📦",
 		Desc:  "npm, pip, and cargo global installs",
 		Items: items,

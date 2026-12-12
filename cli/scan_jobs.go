@@ -114,7 +114,7 @@ type Snapshot struct {
 	Name     string  `json:"name"`
 	File     string  `json:"file,omitempty"`
 	At       string  `json:"at,omitempty"`
-	AgeHours float64 `json:"ageHours,omitempty"`
+	AgeHours float64 `json:"ageHours"`
 	Stale    bool    `json:"stale"`
 	Source   string  `json:"source,omitempty"` // dir, log
 	Error    string  `json:"error,omitempty"`
@@ -128,7 +128,7 @@ type OffsiteInfo struct {
 	Label    string  `json:"label"`
 	Image    string  `json:"image,omitempty"`
 	At       string  `json:"at,omitempty"`
-	AgeHours float64 `json:"ageHours,omitempty"`
+	AgeHours float64 `json:"ageHours"`
 	Source   string  `json:"source,omitempty"`
 	Error    string  `json:"error,omitempty"`
 }
@@ -447,9 +447,9 @@ type launchdInfo struct {
 	Loaded     bool
 	Properties string
 	State      string
-	PID      int
-	Runs     int
-	LastExit *int
+	PID        int
+	Runs       int
+	LastExit   *int
 }
 
 // parseLaunchctlPrint reads the top-level fields of `launchctl print` (one tab deep; nested
@@ -566,11 +566,13 @@ func classifyLines(lines []string) (errs, warns []string) {
 	return limitTail(errs, 8), limitTail(warns, 8)
 }
 
+// clip cuts s to n characters (runes, so a multi-byte character is never split).
 func clip(s string, n int) string {
-	if len(s) <= n {
+	r := []rune(s)
+	if len(r) <= n {
 		return s
 	}
-	return s[:n] + "…"
+	return string(r[:n]) + "…"
 }
 
 func limitTail(s []string, n int) []string {

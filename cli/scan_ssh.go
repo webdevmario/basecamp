@@ -16,7 +16,7 @@ func scanSSHKeys() Category {
 	entries, err := os.ReadDir(sshDir)
 	if err != nil {
 		return Category{
-			ID: "security", Label: "SSH & Keys", Icon: "🔐",
+			ID: "security", Label: "SSH keys", Icon: "🔐",
 			Desc:  "SSH keys, GPG, and authentication",
 			Items: nil,
 		}
@@ -138,7 +138,7 @@ func scanSSHKeys() Category {
 
 	return Category{
 		ID:    "security",
-		Label: "SSH & Keys",
+		Label: "SSH keys",
 		Icon:  "🔐",
 		Desc:  "Keys, GPG, and authentication",
 		Items: items,

@@ -14,6 +14,8 @@ export function generatePlaybook(data) {
     'if ! command -v brew &>/dev/null; then',
     '  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"',
     'fi',
+    '# A fresh install is not on PATH yet in this shell',
+    'for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$($b shellenv)" && break; done',
     '',
     '# Packages: the Brewfile basecamp dotfiles keeps in your private repo',
     '# (restore it first: basecamp dotfiles init <url>)',
@@ -60,9 +62,12 @@ export function generatePlaybook(data) {
     const nvmItems = versions.items.filter(i => i.versionManager === 'nvm');
     if (nvmItems.length) {
       lines.push('# === Node.js via nvm ===');
-      lines.push('if ! command -v nvm &>/dev/null; then');
+      // nvm is a shell function, so a script has to load it before using it.
+      lines.push('export NVM_DIR="$HOME/.nvm"');
+      lines.push('if [ ! -s "$NVM_DIR/nvm.sh" ]; then');
       lines.push('  curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh | bash');
       lines.push('fi');
+      lines.push('. "$NVM_DIR/nvm.sh"');
       nvmItems.forEach(item => {
         item.versions?.forEach(v => {
           lines.push(`nvm install ${v.version}`);
@@ -82,6 +87,7 @@ export function generatePlaybook(data) {
       lines.push('if ! command -v pyenv &>/dev/null; then');
       lines.push('  brew install pyenv');
       lines.push('fi');
+      lines.push('eval "$(pyenv init -)" # needed before pyenv shell');
       pyenvItems.forEach(item => {
         item.versions?.forEach(v => {
           lines.push(`pyenv install ${v.version}`);

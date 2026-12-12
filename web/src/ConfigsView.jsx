@@ -1,15 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, CloudUpload, RefreshCw } from 'lucide-react';
+import { Alert, Badge, ICON, ICON_SM, clickable } from './components';
 
 // Configs tab: what basecamp keeps saved in the private dotfiles repo.
 // Data comes from `basecamp serve` (GET /api/dotfiles, POST /api/dotfiles/save).
 
 const STATUS = {
-  synced:  { label: 'In sync', color: 'var(--green)', bg: 'rgba(52,211,153,0.1)' },
-  changed: { label: 'Changed', color: 'var(--yellow)', bg: 'rgba(251,191,36,0.1)' },
-  new:     { label: 'Not saved', color: 'var(--accent)', bg: 'var(--accent-bg)' },
-  blocked: { label: 'Refused', color: 'var(--red)', bg: 'rgba(248,113,113,0.1)' },
-  missing: { label: 'Gone', color: 'var(--fg2)', bg: 'rgba(161,161,170,0.1)' },
-  error:   { label: 'Skipped', color: 'var(--fg2)', bg: 'rgba(161,161,170,0.1)' },
+  synced:  { label: 'In sync', tone: 'success' },
+  changed: { label: 'Changed', tone: 'warning' },
+  new:     { label: 'Not saved', tone: 'information' },
+  blocked: { label: 'Refused', tone: 'error' },
+  missing: { label: 'Gone', tone: 'neutral' },
+  error:   { label: 'Skipped', tone: 'neutral' },
 };
 
 const STATUS_HELP = {
@@ -20,8 +22,6 @@ const STATUS_HELP = {
   missing: 'Saved, but no longer on this Mac. Restore brings it back.',
   error: 'Not copied.',
 };
-
-const mono = "'JetBrains Mono', monospace";
 
 export async function fetchDotfiles() {
   const r = await fetch('/api/dotfiles', { cache: 'no-store' });
@@ -56,66 +56,52 @@ export function timeAgo(iso, now = Date.now()) {
   if (mins < 60) return `${mins} min ago`;
   const hrs = Math.round(mins / 60);
   if (hrs < 24) return `${hrs} h ago`;
-  return `${Math.round(hrs / 24)} d ago`;
+  const days = Math.round(hrs / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
 }
 
-function Badge({ status }) {
-  const s = STATUS[status] || STATUS.error;
-  return (
-    <span style={{
-      fontSize: 'var(--text-xs)', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase',
-      padding: '0.25rem 0', borderRadius: '0.375rem', color: s.color, background: s.bg, width: '5.75rem',
-      display: 'inline-flex', justifyContent: 'center',
-    }}>{s.label}</span>
-  );
+function StatusBadge({ status }) {
+  const st = STATUS[status] || STATUS.error;
+  return <Badge tone={st.tone}>{st.label}</Badge>;
 }
 
 function Diff({ text }) {
   return (
-    <pre style={{
-      margin: '0 1.25rem 1rem', padding: '0.75rem 1rem', background: 'var(--bg)', borderRadius: '0.5rem',
-      border: '1px solid var(--border)', fontSize: 'var(--text-sm)', lineHeight: 1.55, fontFamily: mono,
-      overflow: 'auto', maxHeight: '33rem', whiteSpace: 'pre',
-    }}>
+    <pre className="code" style={{ margin: '0 1.5rem 1rem', maxHeight: '33rem', whiteSpace: 'pre' }}>
       {text.split('\n').map((line, i) => {
-        const color = line.startsWith('+') ? 'var(--green)'
-          : line.startsWith('-') ? 'var(--red)'
-          : line.startsWith('@@') ? 'var(--accent)' : 'var(--fg2)';
+        const color = line.startsWith('+') ? 'var(--text-success)'
+          : line.startsWith('-') ? 'var(--text-error)'
+          : line.startsWith('@@') ? 'var(--text-information)' : undefined;
         return <div key={i} style={{ color }}>{line || ' '}</div>;
       })}
     </pre>
   );
 }
 
-function FileRow({ f, open, onToggle, last }) {
+function FileRow({ f, open, onToggle }) {
   const canOpen = Boolean(f.diff) || f.secrets?.length > 0 || f.error;
+  const Chev = open ? ChevronDown : ChevronRight;
   return (
-    <div style={{ borderBottom: last ? 'none' : '1px solid var(--border)' }}>
-      <div
-        onClick={canOpen ? onToggle : undefined}
-        className="file-grid"
-        style={{ padding: '0.75rem 1.25rem', minHeight: 'var(--tap)', cursor: canOpen ? 'pointer' : 'default' }}
-        onMouseEnter={e => { e.currentTarget.style.background = 'var(--accent-hover)'; }}
-        onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
-      >
-        <div className="a-name" style={{ overflow: 'hidden' }}>
-          <div style={{ fontFamily: mono, fontSize: 'var(--text-base)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.label}</div>
-          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--fg3)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+    <div className="row-wrap">
+      <div className={`file-grid row${canOpen ? ' interactive' : ''}`} {...(canOpen ? clickable(onToggle, open) : {})}>
+        <div className="a-name">
+          <div className="mono ellipsis">{f.label}</div>
+          <div className="weak tiny ellipsis">
             {f.generated ? 'generated' : f.source} {'→'} {f.repoPath}
           </div>
         </div>
-        <div className="a-status" style={{ display: 'flex', justifyContent: 'center' }}><Badge status={f.status} /></div>
-        <div className="a-info" style={{ fontSize: 'var(--text-sm)', color: 'var(--fg2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div className="a-status"><StatusBadge status={f.status} /></div>
+        <div className="a-info weak tiny ellipsis">
           {f.status === 'blocked'
             ? f.secrets.map(s => `line ${s.line}: ${s.rule}`).join(', ')
             : f.error || STATUS_HELP[f.status]}
         </div>
-        <div className="a-note" style={{ color: 'var(--fg3)', fontSize: 'var(--text-sm)', textAlign: 'center' }}>{canOpen ? (open ? '▾' : '▸') : ''}</div>
+        <div className="a-note" style={{ color: 'var(--icon-neutral)', display: 'flex' }}>{canOpen ? <Chev {...ICON_SM} /> : null}</div>
       </div>
       {open && f.status === 'blocked' && (
-        <div style={{ margin: '0 1.25rem 0.75rem', fontSize: 'var(--text-sm)', color: 'var(--fg2)', lineHeight: 1.6 }}>
-          Move the value out of the file (a keychain lookup or <code style={{ fontFamily: mono }}>$VAR</code> from
-          a file basecamp does not save), or add <code style={{ fontFamily: mono }}>basecamp:allow</code> to
+        <div className="weak" style={{ margin: '0 1.5rem 1rem', lineHeight: 1.6 }}>
+          Move the value out of the file (a keychain lookup or <code>$VAR</code> from
+          a file basecamp does not save), or add <code>basecamp:allow</code> to
           the line if it is not really a secret.
         </div>
       )}
@@ -163,79 +149,83 @@ export default function ConfigsView() {
   if (error && !status) {
     return (
       <div className="slide-in page" style={{ maxWidth: '50rem', marginLeft: 0 }}>
-        <h2 style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, marginBottom: '0.625rem' }}>🗂 Configs</h2>
-        <p style={{ fontSize: 'var(--text-base)', color: 'var(--fg3)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
-          The Configs tab talks to <code style={{ fontFamily: mono }}>basecamp serve</code>, which is not reachable ({error}).
+        <h1 className="page-title">Configs</h1>
+        <p className="page-sub" style={{ marginBottom: '1.5rem' }}>
+          The Configs tab talks to <code>basecamp serve</code>, which is not reachable ({error}).
           The same status is on the command line:
         </p>
-        <pre style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '0.625rem', padding: '1.25rem', fontSize: 'var(--text-sm)', color: 'var(--fg2)', fontFamily: mono }}>
-{`basecamp dotfiles status
+        <pre className="code">{`basecamp dotfiles status
 basecamp dotfiles diff
-basecamp dotfiles save --push`}
-        </pre>
+basecamp dotfiles save --push`}</pre>
       </div>
     );
   }
 
+  const canSave = status?.initialized && (pending > 0 || status?.unpushed > 0);
+
   return (
     <div className="slide-in page">
-      <div>
-        <div className="page-head wrap">
-          <div>
-            <h2 style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, letterSpacing: '-0.02em', marginBottom: '0.375rem' }}>🗂 Configs</h2>
-            <p style={{ fontSize: 'var(--text-base)', color: 'var(--fg3)' }}>
-              Saved to {status?.remote ? <span style={{ fontFamily: mono }}>{status.remote.replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '')}</span> : 'a local repo'}
-              {' · '}last save {timeAgo(status?.lastSave)}
-              {status?.unpushed > 0 && <span style={{ color: 'var(--yellow)' }}> · {status.unpushed} not pushed</span>}
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '0.625rem' }}>
-            {/* Refresh keeps its label while checking (dimmed), so the buttons don't shift */}
-            <button className="btn" onClick={load} disabled={loading} aria-busy={loading}>Refresh</button>
-            <button className="btn btn-primary" onClick={save} disabled={saving || !status?.initialized || (pending === 0 && !status?.unpushed)} aria-busy={saving}>
-              {pending > 0 ? `Save ${pending}${status?.remote ? ' and push' : ''}` : status?.unpushed ? 'Push' : 'Nothing to save'}
-            </button>
-          </div>
+      <div className="page-head wrap">
+        <div>
+          <h1 className="page-title">Configs</h1>
+          <p className="page-sub">
+            Saved to {status?.remote ? <span className="mono tiny">{status.remote.replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '')}</span> : 'a local repo'}.
+            {' '}Last save {timeAgo(status?.lastSave)}.
+          </p>
         </div>
-
-        {!status?.initialized && status && (
-          <Notice color="var(--yellow)">
-            No dotfiles repo at <code style={{ fontFamily: mono }}>{status.repo}</code>. Run <code style={{ fontFamily: mono }}>basecamp dotfiles init &lt;git-url&gt;</code>.
-          </Notice>
-        )}
-        {lastResult && <SaveNotice res={lastResult} />}
-
-        <div style={{
-          display: 'flex', gap: '1.5rem', padding: '1rem 1.25rem', background: 'var(--card)', borderRadius: '0.75rem',
-          border: '1px solid var(--border)', marginBottom: '1rem', fontSize: 'var(--text-sm)', alignItems: 'center', flexWrap: 'wrap',
-        }}>
-          {['synced', 'changed', 'new', 'blocked', 'missing'].map(k => (
-            <span key={k}><span style={{ color: STATUS[k].color }}>●</span> <strong>{counts[k] || 0}</strong> <span style={{ color: 'var(--fg3)' }}>{STATUS[k].label.toLowerCase()}</span></span>
-          ))}
-          <label style={{ marginLeft: 'auto', color: 'var(--fg3)', display: 'flex', gap: '0.5rem', alignItems: 'center', cursor: 'pointer', minHeight: 'var(--tap)' }}>
-            <input type="checkbox" style={{ width: '1.125rem', height: '1.125rem', accentColor: 'var(--accent)' }} checked={onlyPending} onChange={e => setOnlyPending(e.target.checked)} />
-            Hide in-sync files
-          </label>
+        <div className="button-row" style={{ alignItems: 'center' }}>
+          {/* Save is the one primary action, shown only when there's something to save */}
+          {canSave && (
+            <button className="btn btn-primary interactive" onClick={save} aria-busy={saving}>
+              <CloudUpload {...ICON} />
+              {pending > 0 ? `Save ${pending} file${pending === 1 ? '' : 's'}${status?.remote ? ' and push' : ''}` : `Push ${status.unpushed} save${status.unpushed === 1 ? '' : 's'}`}
+            </button>
+          )}
+          {/* Keeps its label while checking (dimmed), so the buttons don't shift */}
+          <button className="btn interactive" onClick={load} aria-busy={loading}>
+            <RefreshCw {...ICON} className={loading ? 'spin' : undefined} />Check again
+          </button>
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      {!status?.initialized && status && (
+        <Alert tone="warning">
+          No dotfiles repo at <code>{status.repo}</code>. Run <code>basecamp dotfiles init &lt;git-url&gt;</code> to set one up.
+        </Alert>
+      )}
+      {status?.unpushed > 0 && pending === 0 && (
+        <Alert tone="warning">{status.unpushed} save{status.unpushed === 1 ? ' is' : 's are'} not pushed yet.</Alert>
+      )}
+      {lastResult && <SaveNotice res={lastResult} />}
+
+      <div className="card strip">
+        {/* In sync always shows; the others only when there are some */}
+        {['synced', 'changed', 'new', 'blocked', 'missing'].filter(k => k === 'synced' || counts[k] > 0).map(k => (
+          <Badge key={k} tone={STATUS[k].tone}>{counts[k] || 0} {STATUS[k].label.toLowerCase()}</Badge>
+        ))}
+        <label className="check-label" style={{ marginLeft: 'auto' }}>
+          <input type="checkbox" checked={onlyPending} onChange={e => setOnlyPending(e.target.checked)} />
+          Hide in-sync files
+        </label>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
         {groups.length === 0 && (
-          <div style={{ padding: '2.25rem', textAlign: 'center', color: 'var(--fg3)', fontSize: 'var(--text-base)', background: 'var(--card)', borderRadius: '0.75rem', border: '1px solid var(--border)' }}>
+          <div className="card empty">
             {!status ? 'Checking your configs…' : onlyPending ? 'Everything matches the last save.' : 'No configs found.'}
           </div>
         )}
         {groups.map(g => (
-          <div key={g.name}>
-            <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--fg3)', margin: '0 0 0.5rem 2px' }}>{g.name}</div>
-            <div style={{ background: 'var(--card)', borderRadius: '0.75rem', border: '1px solid var(--border)', overflow: 'hidden' }}>
-              {g.files.map((f, i) => (
-                <FileRow key={f.repoPath} f={f} last={i === g.files.length - 1}
+          <section key={g.name}>
+            <h2 className="eyebrow" style={{ marginBottom: '0.5rem' }}>{g.name}</h2>
+            <div className="card" style={{ overflow: 'hidden' }}>
+              {g.files.map(f => (
+                <FileRow key={f.repoPath} f={f}
                   open={Boolean(openRows[f.repoPath])}
                   onToggle={() => setOpenRows(o => ({ ...o, [f.repoPath]: !o[f.repoPath] }))} />
               ))}
             </div>
-          </div>
+          </section>
         ))}
       </div>
     </div>
@@ -243,25 +233,15 @@ basecamp dotfiles save --push`}
 }
 
 function SaveNotice({ res }) {
-  if (res.error) return <Notice color="var(--red)">Save failed: {res.error}</Notice>;
+  if (res.error) return <Alert tone="error">The save didn't finish: {res.error}. Check the repo with <code>basecamp dotfiles status</code>, then try again.</Alert>;
   const parts = [];
   parts.push(res.saved?.length ? `Saved ${res.saved.length} file${res.saved.length === 1 ? '' : 's'}` : 'Nothing new to save');
   if (res.pushed) parts.push('pushed');
   if (res.pushError) parts.push(`push failed: ${res.pushError}`);
   return (
-    <Notice color={res.pushError ? 'var(--yellow)' : 'var(--green)'}>
+    <Alert tone={res.pushError ? 'warning' : 'success'}>
       {parts.join(', ')}.
       {res.skipped?.length > 0 && <> Skipped {res.skipped.map(s => s.repoPath).join(', ')}.</>}
-    </Notice>
+    </Alert>
   );
 }
-
-function Notice({ color, children }) {
-  return (
-    <div style={{
-      fontSize: 'var(--text-base)', color: 'var(--fg2)', padding: '0.75rem 1rem', borderRadius: '0.625rem', marginBottom: '1rem',
-      background: 'var(--card)', border: '1px solid var(--border)', borderLeft: `3px solid ${color}`, lineHeight: 1.5,
-    }}>{children}</div>
-  );
-}
-

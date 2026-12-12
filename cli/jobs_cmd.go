@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,9 +54,11 @@ func runJobs(args []string) {
 	rep := buildJobsReport(env)
 
 	if *notify {
+		before := maps.Clone(state.Notified)
 		if msg := pendingNotification(&state, rep); msg != nil {
 			if err := sendNotification(msg.title, msg.body); err != nil {
 				fmt.Fprintln(os.Stderr, "notification failed:", err)
+				state.Notified = before // not sent: try again on the next check
 			}
 		}
 	}
@@ -113,7 +116,7 @@ func observeRuns(state *jobsState, env jobsEnv) map[string]time.Time {
 		info := parseLaunchctlPrint(env.Launchctl(p.Label))
 		prev, seen := state.Runs[p.Label]
 		next := runCount{Runs: info.Runs, ChangedAt: prev.ChangedAt}
-		if seen && info.Runs > prev.Runs {
+		if seen && info.Runs > 0 && info.Runs != prev.Runs { // != : a reload or reboot resets the count
 			next.ChangedAt = fmtTime(env.Now)
 		}
 		state.Runs[p.Label] = next
