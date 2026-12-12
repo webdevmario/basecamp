@@ -12,7 +12,8 @@ package main
 //
 //	{ "roots": ["~/Developer"], "ignore": ["old-thing"], "localOnly": ["private-notes"] }
 //
-// localOnly repos are kept off any remote on purpose: no remote is noted, not flagged.
+// localOnly folders are kept off any remote on purpose: having no remote (or no git) is noted,
+// not flagged, and doesn't count against the repo.
 // Without one, it looks in ~/Developer, ~/Projects, ~/code and ~/src.
 
 import (
@@ -252,6 +253,11 @@ func gitLines(dir string, args ...string) []string {
 func inspectProject(dir string, localOnly bool) Project {
 	p := Project{Name: filepath.Base(dir), Path: dir}
 	if !isGitDir(dir) {
+		if localOnly {
+			p.Issues = append(p.Issues, ProjectIssue{"information", "localonly", "Kept on this Mac on purpose (localOnly), not in git"})
+			p.Status = "clean"
+			return p
+		}
 		p.Issues = append(p.Issues, ProjectIssue{"warning", "nogit", "Not in git, so nothing here is backed up by a remote"})
 		p.Status = "attention"
 		return p
@@ -313,6 +319,9 @@ func inspectProject(dir string, localOnly bool) Project {
 	p.Issues = projectIssues(p, len(remotes) > 0, localOnly)
 	p.Status = "clean"
 	for _, is := range p.Issues {
+		if is.Kind == "localonly" {
+			continue // a fact, nothing to do
+		}
 		if is.Level == "warning" {
 			p.Status = "attention"
 			break
@@ -498,7 +507,7 @@ func projectIssues(p Project, hasRemote, localOnly bool) []ProjectIssue {
 		out = append(out, ProjectIssue{level, kind, fmt.Sprintf(format, a...)})
 	}
 	if !hasRemote && localOnly {
-		add("information", "localonly", "Kept on this Mac on purpose (localOnly), so back it up another way")
+		add("information", "localonly", "Kept on this Mac on purpose (localOnly), with no remote")
 	} else if !hasRemote {
 		add("warning", "noremote", "No remote, so every commit exists only on this Mac")
 	}

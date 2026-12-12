@@ -125,9 +125,10 @@ func TestBuildProjectsReport(t *testing.T) {
 	run(filepath.Join(root, "clean"), "add", ".")
 	run(filepath.Join(root, "clean"), "commit", "-q", "-m", "x")
 	os.MkdirAll(filepath.Join(root, "skipme"), 0o755)
+	os.MkdirAll(filepath.Join(root, "scratch"), 0o755)
 
 	data := filepath.Join(tmp, "data")
-	write(filepath.Join(data, "projects-config.json"), `{"roots":["`+root+`"],"ignore":["skipme"],"localOnly":["clean"]}`)
+	write(filepath.Join(data, "projects-config.json"), `{"roots":["`+root+`"],"ignore":["skipme"],"localOnly":["clean","scratch"]}`)
 	rep := buildProjectsReport(data)
 	if len(rep.Errors) > 0 || !rep.Configured {
 		t.Fatalf("errors %v configured %v", rep.Errors, rep.Configured)
@@ -136,7 +137,7 @@ func TestBuildProjectsReport(t *testing.T) {
 	for _, p := range rep.Projects {
 		byName[p.Name] = p
 	}
-	if _, ok := byName["skipme"]; ok || len(rep.Projects) != 4 {
+	if _, ok := byName["skipme"]; ok || len(rep.Projects) != 5 {
 		t.Fatalf("projects: %d %v", len(rep.Projects), byName)
 	}
 	kinds := func(p Project) string {
@@ -171,7 +172,10 @@ func TestBuildProjectsReport(t *testing.T) {
 	if n := byName["notes"]; n.Git || n.Status != "attention" {
 		t.Errorf("notes: %+v", n)
 	}
-	if c := byName["clean"]; c.Status != "tidy" || kinds(c) != "localonly" {
+	if s := byName["scratch"]; s.Git || s.Status != "clean" || kinds(s) != "localonly" {
+		t.Errorf("scratch (local only, not git): %+v", s)
+	}
+	if c := byName["clean"]; c.Status != "clean" || kinds(c) != "localonly" {
 		t.Errorf("clean (local only): %+v", c)
 	}
 	// Sorted: attention first, by name

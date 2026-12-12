@@ -93,7 +93,10 @@ function ProjectRow({ p, open, onToggle, note, onOpenNote }) {
   return (
     <div className="row-wrap">
       <div className="proj-grid row interactive" {...clickable(onToggle, open)} aria-label={`${p.name}, ${(PROJECT_STATUS[p.status] || {}).label}`}>
-        <span className="a-badge"><StatusBadge status={p.status} /></span>
+        <span className="a-badge">
+          {p.status === 'clean' && p.issues?.some(i => i.kind === 'localonly')
+            ? <Badge tone="neutral">Local only</Badge> : <StatusBadge status={p.status} />}
+        </span>
         <div className="a-name">
           <div className="mono ellipsis">{p.name}</div>
           <div className="weak tiny ellipsis">{sub}</div>

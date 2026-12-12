@@ -110,7 +110,8 @@ live scan and notes.
   { "roots": ["~/Developer"], "ignore": ["old-experiment"], "localOnly": ["private-notes"] }
   ```
 
-  `localOnly` repos are kept off any remote on purpose, so having no remote isn't flagged. Without
+  `localOnly` folders are kept off any remote on purpose, so having no remote (or not being in
+  git) is noted but not flagged. Without
   the file it looks in `~/Developer`, `~/Projects`, `~/code` and `~/src`.
 - **Setup playbook**: a bash script that reinstalls your Homebrew packages (from the saved Brewfile), VS Code extensions, macOS
   defaults and runtimes. Copy it or download it as a `.sh`.
