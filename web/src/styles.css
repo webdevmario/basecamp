@@ -277,6 +277,29 @@ pre.code {
   display: grid; grid-template-columns: 7.5rem minmax(10rem, 1fr) 8.5rem 9.5rem minmax(0, 2fr) 1.5rem;
   grid-template-areas: "badge name sched last result chev"; gap: 1rem; align-items: center;
 }
+/* Projects: status | repo | summary | last commit | note | toggle */
+.proj-grid {
+  display: grid; grid-template-columns: 10rem minmax(11rem, 1fr) minmax(0, 2fr) 8.5rem var(--tap) 1.5rem;
+  grid-template-areas: "badge name info last note chev"; gap: 1rem; align-items: center;
+}
+.proj-indent { padding-left: 12.5rem; }
+/* Between phone and wide desktop the summary gets its own line under the repo name */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .proj-grid {
+    grid-template-columns: 10rem minmax(0, 1fr) 8.5rem var(--tap) 1.5rem;
+    grid-template-areas: "badge name last note chev" ". info info note chev"; row-gap: 0.25rem;
+  }
+  .proj-grid.grid-head { grid-template-areas: "badge name last note chev"; }
+  .proj-grid.grid-head > :nth-child(3) { display: none; }
+  .proj-grid .a-info { white-space: normal !important; }
+  .proj-indent { padding-left: 1.5rem; }
+}
+.branch-grid {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) 7rem; grid-template-areas: "bname bstate blast";
+  gap: 0.25rem 1rem; align-items: center; padding: 0.5rem 0; border-top: 1px solid var(--stroke-weak);
+}
+.branch-grid:first-of-type { border-top: none; }
+.b-name { grid-area: bname; min-width: 0; } .b-state { grid-area: bstate; display: flex; flex-wrap: wrap; gap: 0.5rem; } .b-last { grid-area: blast; }
 .pkg-grid { display: grid; grid-template-columns: 1fr 7rem 8rem; grid-template-areas: "name ver status"; gap: 1rem; align-items: center; }
 .a-ver { grid-area: ver; }
 .a-name { grid-area: name; min-width: 0; } .a-status { grid-area: status; } .a-info { grid-area: info; min-width: 0; } .a-note { grid-area: note; }
@@ -299,7 +322,9 @@ pre.code {
 .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.5rem 1.5rem 1rem; }
 .modal-title { font-size: var(--text-h4); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .modal-body { padding: 0 1.5rem 1.5rem; overflow: auto; }
-.modal-close { margin: -0.5rem -0.5rem 0 0; }
+.modal-close { margin: -0.5rem -0.5rem 0 0; flex-shrink: 0; }
+/* A text link in a dense list: a 48px tall hit area without changing the line height */
+.tap-link { display: inline-block; padding: 1rem 0; margin: -1rem 0; }
 .button-row { display: flex; gap: 1rem; flex-wrap: wrap; }
 
 @media (max-width: 767px) {
@@ -337,6 +362,15 @@ pre.code {
   .job-grid .a-chev { display: none; } /* the whole row opens it */
   .job-grid .a-last { text-align: right; }
   .job-indent { padding-left: 1rem; }
+  .proj-grid {
+    grid-template-columns: minmax(0, 1fr) auto var(--tap);
+    grid-template-areas: "name name note" "badge last last" "info info info"; row-gap: 0.5rem;
+  }
+  .proj-grid .a-chev { display: none; }
+  .proj-grid .a-last { text-align: right; }
+  .proj-grid .a-info { white-space: normal !important; }
+  .proj-indent { padding-left: 1rem; }
+  .branch-grid { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "bname blast" "bstate bstate"; }
   .timeline-grid { grid-template-columns: 7rem 1fr; }
   .backups-grid { grid-template-columns: 1fr; }
   .backups-grid > :nth-child(3n) { margin-bottom: 0.5rem; }

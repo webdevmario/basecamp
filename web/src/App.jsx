@@ -11,6 +11,7 @@ import NoteModal from './NoteModal';
 import VersionDetail from './VersionDetail';
 import ConfigsView from './ConfigsView';
 import JobsView, { useJobs, jobsCount } from './JobsView';
+import ProjectsView, { useProjects, projectsCount } from './ProjectsView';
 
 // Fallback data for when no scan.json exists yet
 const EMPTY_DATA = {
@@ -19,13 +20,15 @@ const EMPTY_DATA = {
 };
 
 // Pages that aren't scan categories. Jobs keeps its #jobs link (Springboard's Jobs tile opens it).
-const PAGES = { jobs: 'Jobs', configs: 'Configs', playbook: 'Setup playbook' };
+const PAGES = { jobs: 'Jobs', projects: 'Projects', configs: 'Configs', playbook: 'Setup playbook' };
 
 export default function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [view, setView] = useState(() => (window.location.hash === '#jobs' ? 'jobs' : null));
+  // #jobs and #projects open those pages directly (Springboard links to #jobs)
+  const hashView = () => ({ '#jobs': 'jobs', '#projects': 'projects' })[window.location.hash] || null;
+  const [view, setView] = useState(hashView);
   const [filterIssues, setFilterIssues] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState(null);
@@ -34,9 +37,10 @@ export default function App() {
   const [notes, saveNote, notesError] = useNotes();
   const [navOpen, setNavOpen] = useState(false); // the sidebar drawer on phones
   const jobs = useJobs();
+  const projects = useProjects();
   useEscape(() => setNavOpen(false), navOpen);
   useEffect(() => {
-    const onHash = () => { if (window.location.hash === '#jobs') setView('jobs'); };
+    const onHash = () => { const v = hashView(); if (v) setView(v); };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -64,7 +68,8 @@ export default function App() {
     setView(next);
     setFilterIssues(false);
     setNavOpen(false);
-    history.replaceState(null, '', next === 'jobs' ? '#jobs' : ' ');
+    history.replaceState(null, '', next === 'jobs' || next === 'projects' ? `#${next}` : ' ');
+    if (next === 'projects' && !projects.loading) projects.reload();
   };
 
   const cat = data?.categories?.find(c => c.id === view);
@@ -154,6 +159,7 @@ export default function App() {
 
         <div style={{ flex: 1, overflow: 'auto', padding: '0.75rem' }}>
           <NavItem id="jobs" label="Jobs" current={view === 'jobs'} count={jobCount} onClick={() => go('jobs')} />
+          <NavItem id="projects" label="Projects" current={view === 'projects'} count={projectsCount(projects)} onClick={() => go('projects')} />
           <div className="nav-sep" />
           {data.categories.map(c => {
             const h = healthMap[c.id];
@@ -190,6 +196,8 @@ export default function App() {
         )}
         {view === 'jobs' ? (
           <JobsView jobs={jobs} />
+        ) : view === 'projects' ? (
+          <ProjectsView projects={projects} notes={notes} onOpenNote={setModalItem} />
         ) : error && !data.categories.length ? (
           <div className="page" style={{ maxWidth: '44rem', marginLeft: 0 }}>
             <h1 className="page-title">No scan yet</h1>
