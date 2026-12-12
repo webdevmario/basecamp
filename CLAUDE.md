@@ -13,11 +13,12 @@ Mac (paths, hostnames, keys, dotfile contents).
 - `cli/`: Go, no dependencies. `main.go` (commands), `scan_*.go` (one scanner per category, each
   returns a `Category`), `types.go` (JSON shape), `helpers.go` (`run`, `runLines`, file helpers),
   `serve.go` (HTTP server). Jobs: `scan_jobs.go` (plists, launchctl, logs, snapshots, status
-  rules), `jobs_cmd.go` (`basecamp jobs`, notify-once state), `jobs_http.go` (routes).
+  rules), `jobs_cmd.go` (`basecamp jobs`, notify-once state), `jobs_http.go` (routes). Projects: `scan_projects.go` (`basecamp projects`,
+  `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
-  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab).
+  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands).
 - `cli/dotfiles.go` lists the config files saved; `cli/dotfiles_prefs.go` the macOS and app
   settings, generated as `defaults write` scripts (`macos/defaults.sh`, `apps/<app>.sh`) by
   reading `defaults export` with a small XML plist reader.
@@ -123,7 +124,15 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   <steps>`. The 2026-12-11 walkthrough covers every screen; only the Configs checkbox (26px, inside a
   48px label) is flagged, by design.
 
-## Open work (as of 2026-12-11)
+## Open work (as of 2026-12-12)
+
+000. **Projects page** (2026-12-12, branch `claude/projects-page`): git repos in the project folders
+     and the work only on this Mac (uncommitted, unpushed, no remote, not in git) plus tidy-up
+     commands. Mario's folders go in `~/.basecamp/projects-config.json` on the Mac, never in this
+     public repo. After merge: deploy, write that file, check `/#projects` on the live page.
+     Ideas: count it in the health score; a notification when a repo has had uncommitted work for
+     a week; an opt-in "Fetch all" button (left out: some remotes are SSH, so a background
+     fetch would ask the 1Password SSH agent for every repo).
 
 00. **Usability pass** (2026-12-11, branch `claude/usability-pass`): practical restyle, bug fixes
     (notes merge per key via `PATCH /api/notes`, first Run scan, Escape, setup script loading
