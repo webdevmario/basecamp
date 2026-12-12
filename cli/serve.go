@@ -20,6 +20,7 @@ import (
 //	GET  /api/health   liveness plus when the last scan ran
 //	GET/PUT /api/notes per-item notes (notes_http.go)
 //	GET  /jobs.json, /api/jobs/status   see jobs_http.go
+//	GET  /api/projects the git repos in the project folders (scan_projects.go)
 //	GET  /*            the dashboard (webDir)
 func runServe(addr, webDir, dataDir string) {
 	dataDir = expandHome(dataDir)
@@ -72,6 +73,15 @@ func runServe(addr, webDir, dataDir string) {
 	registerNotesRoutes(mux, dataDir)
 	registerDotfilesRoutes(mux)
 	registerJobsRoutes(mux, dataDir)
+
+	// Checked live on every request (about a second for 30 repos); one check at a time.
+	var projectsMu sync.Mutex
+	mux.HandleFunc("GET /api/projects", func(w http.ResponseWriter, r *http.Request) {
+		projectsMu.Lock()
+		rep := buildProjectsReport(dataDir)
+		projectsMu.Unlock()
+		dotWriteJSON(w, http.StatusOK, rep)
+	})
 
 	if webDir != "" {
 		webDir = expandHome(webDir)
