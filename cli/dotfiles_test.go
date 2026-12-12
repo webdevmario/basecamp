@@ -323,7 +323,7 @@ func TestDotfilesHTTP(t *testing.T) {
 }
 
 func TestNightlyPlist(t *testing.T) {
-	p := nightlyPlist("/Users/x/.basecamp/app/basecamp", "/Users/x/.basecamp/dotfiles", "/Users/x/log & more.log", 3, 0)
+	p := nightlyPlist("/bin/bash", "/Users/x/.basecamp/app/basecamp", "/Users/x/.basecamp/dotfiles", "/Users/x/log & more.log", 3, 0)
 	for _, want := range []string{
 		"<string>com.basecamp-dotfiles</string>",
 		// Through bash, so a rebuilt binary doesn't leave the job unable to spawn.
@@ -351,7 +351,7 @@ func TestNightlyPlistQuotesPath(t *testing.T) {
 	bin := filepath.Join(dir, "basecamp")
 	os.WriteFile(bin, []byte("#!/bin/sh\necho \"args: $*\"\n"), 0o755)
 	f := filepath.Join(t.TempDir(), "job.plist")
-	os.WriteFile(f, []byte(nightlyPlist(bin, "/r", "/l", 3, 0)), 0o644)
+	os.WriteFile(f, []byte(nightlyPlist("/bin/bash", bin, "/r", "/l", 3, 0)), 0o644)
 	if _, err := exec.LookPath("plutil"); err != nil {
 		t.Skip("needs plutil")
 	}

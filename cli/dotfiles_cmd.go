@@ -260,7 +260,7 @@ func scheduleNightly(env *dotEnv, remove bool, at string) error {
 	logs := filepath.Join(env.Home, ".basecamp", "logs")
 	os.MkdirAll(logs, 0o755)
 	os.MkdirAll(agents, 0o755)
-	plist := nightlyPlist(bin, env.RepoDir, filepath.Join(logs, dotfilesJobLabel+".log"), hour, minute)
+	plist := nightlyPlist(namedShell(env.Home, dotfilesJobLabel), bin, env.RepoDir, filepath.Join(logs, dotfilesJobLabel+".log"), hour, minute)
 	if err := os.WriteFile(plistPath, []byte(plist), 0o644); err != nil {
 		return err
 	}
@@ -276,7 +276,9 @@ func scheduleNightly(env *dotEnv, remove bool, at string) error {
 // and the binary is ad-hoc signed, so every rebuild (install-service.sh) left this job refusing to
 // spawn (exit 78, "spawn failed") until it was booted out and loaded again. Through bash the program
 // launchd checks is /bin/bash, which never changes. Missed saves Dec 7 to 9, 2026.
-func nightlyPlist(bin, repo, logPath string, hour, minute int) string {
+// shell is /bin/bash or a symlink to it named after the job (namedShell), so Login Items in System
+// Settings lists the job by name; launchd follows the link, so the signature it checks is the same.
+func nightlyPlist(shell, bin, repo, logPath string, hour, minute int) string {
 	esc := func(s string) string {
 		r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 		return r.Replace(s)
@@ -290,7 +292,7 @@ func nightlyPlist(bin, repo, logPath string, hour, minute int) string {
   <key>Label</key><string>%s</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/bash</string><string>-c</string><string>%s</string>
+    <string>%s</string><string>-c</string><string>%s</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
@@ -306,5 +308,5 @@ func nightlyPlist(bin, repo, logPath string, hour, minute int) string {
   <key>StandardErrorPath</key><string>%s</string>
 </dict>
 </plist>
-`, dotfilesJobLabel, esc(cmd), esc(repo), hour, minute, esc(logPath), esc(logPath))
+`, dotfilesJobLabel, esc(shell), esc(cmd), esc(repo), hour, minute, esc(logPath), esc(logPath))
 }
