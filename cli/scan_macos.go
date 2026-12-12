@@ -61,7 +61,7 @@ func scanMacOSDefaults() Category {
 
 	return Category{
 		ID:    "macos",
-		Label: "macOS Prefs",
+		Label: "macOS settings",
 		Icon:  "🍎",
 		Desc:  "System defaults and customizations",
 		Items: items,

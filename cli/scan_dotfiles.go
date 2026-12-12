@@ -84,7 +84,7 @@ func scanDotfiles() Category {
 
 	return Category{
 		ID:    "dotfiles",
-		Label: "Dotfiles & Shell",
+		Label: "Dotfiles and shell",
 		Icon:  "⚙️",
 		Desc:  "Shell configs, aliases, and environment setup",
 		Items: items,
