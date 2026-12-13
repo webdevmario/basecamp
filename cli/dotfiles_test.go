@@ -366,3 +366,45 @@ func TestNightlyPlistQuotesPath(t *testing.T) {
 		t.Fatalf("ran %q: %v %s", job.ProgramArguments, err, out)
 	}
 }
+
+func TestClaudeKeepFilters(t *testing.T) {
+	cases := map[string][2]bool{ // rel: {skill, memory}
+		"pickup/SKILL.md":                         {true, false},
+		"synced/abc/morning/SKILL.md":             {false, false},
+		"lessons/__pycache__/extract.cpython.pyc": {false, false},
+		"-Users-x-proj/memory/MEMORY.md":          {true, true},
+		"-Users-x-proj/abc.jsonl":                 {true, false},
+		"-Users-x-proj/memory/notes/a.md":         {true, true},
+	}
+	for rel, want := range cases {
+		if got := keepClaudeSkill(rel); got != want[0] {
+			t.Errorf("keepClaudeSkill(%q) = %v", rel, got)
+		}
+		if got := keepClaudeMemory(rel); got != want[1] {
+			t.Errorf("keepClaudeMemory(%q) = %v", rel, got)
+		}
+	}
+}
+
+func TestClaudeDirKeepAndMCP(t *testing.T) {
+	env := testEnv(t, []configEntry{
+		{ID: "skills", Label: "Skill", Group: claudeGroup, Source: ".claude/skills", RepoPath: "claude/skills", Dir: true, Keep: keepClaudeSkill},
+		{ID: "mcp", Label: "MCP", Group: claudeGroup, RepoPath: "claude/mcp-servers.json", Generate: genClaudeMCP},
+	})
+	writeHome(t, env, ".claude/skills/pickup/SKILL.md", "---\nname: pickup\n---\n")
+	writeHome(t, env, ".claude/skills/synced/x/morning/SKILL.md", "synced\n")
+	writeHome(t, env, ".claude.json", `{"numStartups": 9, "mcpServers": {"things": {"type": "stdio", "command": "uvx"}}}`)
+	files := collectConfigs(env)
+	var paths []string
+	for _, f := range files {
+		paths = append(paths, f.RepoPath)
+	}
+	if len(files) != 2 || statusOf(files, "claude/skills/pickup/SKILL.md") != statusNew || statusOf(files, "claude/mcp-servers.json") != statusNew {
+		t.Fatalf("files = %v", paths)
+	}
+	for _, f := range files {
+		if f.RepoPath == "claude/mcp-servers.json" && (strings.Contains(string(f.current), "numStartups") || !strings.Contains(string(f.current), `"things"`)) {
+			t.Fatalf("mcp copy = %s", f.current)
+		}
+	}
+}

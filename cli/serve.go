@@ -73,6 +73,7 @@ func runServe(addr, webDir, dataDir string) {
 	registerNotesRoutes(mux, dataDir)
 	registerDotfilesRoutes(mux)
 	registerJobsRoutes(mux, dataDir)
+	registerClaudeRoutes(mux, dataDir)
 
 	// Checked live on every request (about a second for 30 repos); one check at a time.
 	var projectsMu sync.Mutex

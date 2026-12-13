@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowUp, Check, CircleCheck, CircleDashed, CircleX, Clock, Code, Copy, Download, Eraser, Eye,
-  FolderGit2, GitBranch, Info, KeyRound, Layers, Monitor, Package, Play, ScrollText, Server, ShieldAlert,
+  FolderGit2, GitBranch, Sparkles, Info, KeyRound, Layers, Monitor, Package, Play, ScrollText, Server, ShieldAlert,
   Terminal, TriangleAlert, Type, X,
 } from 'lucide-react';
 
@@ -13,7 +13,7 @@ export const ICON_SM = { size: '1rem', strokeWidth: 2, 'aria-hidden': true };
 const CATEGORY_ICONS = {
   dotfiles: Terminal, vscode: Code, versions: Layers, globals: Package, fonts: Type,
   macos: Monitor, security: KeyRound, services: Server, jobs: Clock, configs: FolderGit2, playbook: ScrollText,
-  projects: GitBranch,
+  projects: GitBranch, claude: Sparkles,
 };
 export function CategoryIcon({ id, ...props }) {
   const Icon = CATEGORY_ICONS[id] || CircleDashed;
