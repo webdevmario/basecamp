@@ -18,7 +18,11 @@ Mac (paths, hostnames, keys, dotfile contents).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
-  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands).
+  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page).
+- Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
+  scheduled tasks, settings, learned preferences, auto memory, each with its backup state) and
+  `dotfiles_claude.go` (the Claude part of the backup manifest, group "Claude"). Optional
+  `~/.basecamp/claude-config.json` (`learningQueue` markdown path, `links`) stays on the Mac.
 - `cli/dotfiles.go` lists the config files saved; `cli/dotfiles_prefs.go` the macOS and app
   settings, generated as `defaults write` scripts (`macos/defaults.sh`, `apps/<app>.sh`) by
   reading `defaults export` with a small XML plist reader.
@@ -42,6 +46,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   `~/.basecamp/jobs.json`; one macOS notification per new failure (state in `jobs-state.json`).
   Backup folders and the offsite job are configured in `~/.basecamp/jobs-config.json` (local only).
   `GET /jobs.json` feeds the Jobs tab (`/#jobs`); `GET /api/jobs/status` feeds Springboard's Jobs tile.
+- `GET /api/claude` feeds the Claude page (`/#claude`), read live (about 0.4 s).
 - Logs: `~/.basecamp/logs/<label>.log`.
 - Tailnet only: `tailnetOnly()` in `serve.go` answers 100.64.0.0/10, fd7a:115c:a1e0::/48 and loopback;
   anything else (home LAN) gets 403. Keep it: config diffs will be served here. Never use Funnel.
@@ -124,7 +129,20 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   <steps>`. The 2026-12-11 walkthrough covers every screen; only the Configs checkbox (26px, inside a
   48px label) is flagged, by design.
 
-## Open work (as of 2026-12-12)
+## Open work (as of 2026-12-13)
+
+00000. **Claude page and Claude backup** (2026-12-13, branch `claude/claude-tab`): the nightly
+       save now also takes `~/.claude/skills` (not `synced/`, which claude.ai restores),
+       `~/.claude/hooks`, `~/.claude/scheduled-tasks`, `keybindings.json`, each project's
+       `~/.claude/projects/*/memory/`, the MCP servers from `~/.claude.json` (generated
+       `claude/mcp-servers.json`; restore prints a `claude mcp add-json` line per server) and the
+       Claude desktop app's `claude_desktop_config.json`. Dir entries take a `Keep` filter. New
+       Claude page shows all of it with a backup badge per item. After merge: deploy, open
+       `/#claude` on the live page, then either wait for the 03:00 save or use Configs' Save to
+       push the 72 new files. Optional: write `~/.basecamp/claude-config.json` with the
+       claude-know-how README as `learningQueue` and the AI radar page in `links`.
+       Not covered on purpose: `~/.claude/planning` (private finance and health notes) and the
+       `~/Documents/claude` hub (a git repo with no remote).
 
 0000. **Named launchers** (2026-12-12, branch `claude/named-agents`): System Settings' Login Items
       listed every agent that starts `/bin/bash` as "bash". basecamp's jobs now start a symlink to

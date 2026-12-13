@@ -27,6 +27,9 @@ type configEntry struct {
 	// RepoPath is where the copy lives in the dotfiles repo (a folder for Dir entries).
 	RepoPath string
 	Dir      bool
+	// Keep, for a Dir entry, picks which files (path relative to the folder) are saved.
+	// Without it every file is.
+	Keep func(rel string) bool
 	// PlistXML stores a plist as XML so it diffs as text.
 	PlistXML bool
 	// Generate builds the content (Brewfile, extension list). Generated entries
@@ -79,9 +82,7 @@ var configManifest = append([]configEntry{
 	{ID: "npmrc", Label: ".npmrc", Group: "Tools", Source: ".npmrc", RepoPath: "tools/.npmrc"},
 	{ID: "yarnrc", Label: ".yarnrc", Group: "Tools", Source: ".yarnrc", RepoPath: "tools/.yarnrc"},
 	{ID: "curlrc", Label: ".curlrc", Group: "Tools", Source: ".curlrc", RepoPath: "tools/.curlrc"},
-	{ID: "claude-settings", Label: "Claude Code settings", Group: "Tools", Source: ".claude/settings.json", RepoPath: "claude/settings.json"},
-	{ID: "claude-md", Label: "Claude Code CLAUDE.md", Group: "Tools", Source: ".claude/CLAUDE.md", RepoPath: "claude/CLAUDE.md"},
-}, prefsManifest()...)
+}, append(claudeManifest, prefsManifest()...)...)
 
 // maxConfigSize skips anything bigger; config files are small and big files are usually caches.
 const maxConfigSize = 2 << 20
@@ -195,7 +196,7 @@ func collectEntry(env *dotEnv, entry configEntry) []*configFile {
 	src = env.abs(src)
 
 	if entry.Dir {
-		return collectDir(env, base, src)
+		return collectDir(env, base, src, entry.Keep)
 	}
 
 	f := base
@@ -216,10 +217,15 @@ func collectEntry(env *dotEnv, entry configEntry) []*configFile {
 }
 
 // collectDir expands a folder entry into one configFile per file, on either side.
-func collectDir(env *dotEnv, base configFile, srcDir string) []*configFile {
+func collectDir(env *dotEnv, base configFile, srcDir string, keep func(string) bool) []*configFile {
 	rels := map[string]bool{}
-	walkFiles(srcDir, func(rel string) { rels[rel] = true })
-	walkFiles(filepath.Join(env.RepoDir, base.RepoPath), func(rel string) { rels[rel] = true })
+	add := func(rel string) {
+		if keep == nil || keep(filepath.ToSlash(rel)) {
+			rels[rel] = true
+		}
+	}
+	walkFiles(srcDir, add)
+	walkFiles(filepath.Join(env.RepoDir, base.RepoPath), add)
 
 	names := make([]string, 0, len(rels))
 	for r := range rels {
