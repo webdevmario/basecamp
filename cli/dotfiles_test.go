@@ -388,7 +388,7 @@ func TestClaudeKeepFilters(t *testing.T) {
 
 func TestClaudeDirKeepAndMCP(t *testing.T) {
 	env := testEnv(t, []configEntry{
-		{ID: "skills", Label: "Skill", Group: claudeGroup, Source: ".claude/skills", RepoPath: "claude/skills", Dir: true, Keep: keepClaudeSkill},
+		{ID: "skills", Label: "Skill", Group: claudeGroup, Source: ".claude/skills", RepoPath: "claude/skills", Dir: true, Keep: always(keepClaudeSkill)},
 		{ID: "mcp", Label: "MCP", Group: claudeGroup, RepoPath: "claude/mcp-servers.json", Generate: genClaudeMCP},
 	})
 	writeHome(t, env, ".claude/skills/pickup/SKILL.md", "---\nname: pickup\n---\n")
@@ -406,5 +406,23 @@ func TestClaudeDirKeepAndMCP(t *testing.T) {
 		if f.RepoPath == "claude/mcp-servers.json" && (strings.Contains(string(f.current), "numStartups") || !strings.Contains(string(f.current), `"things"`)) {
 			t.Fatalf("mcp copy = %s", f.current)
 		}
+	}
+}
+
+func TestClaudeMemorySkip(t *testing.T) {
+	env := testEnv(t, []configEntry{
+		{ID: "mem", Label: "Auto memory", Group: claudeGroup, Source: ".claude/projects", RepoPath: "claude/memory", Dir: true, Keep: claudeMemoryKeep},
+	})
+	writeHome(t, env, ".claude/projects/-u-proj-app/memory/MEMORY.md", "- a\n")
+	writeHome(t, env, ".claude/projects/-u-proj-money/memory/MEMORY.md", "- private\n")
+	writeHome(t, env, ".claude/projects/-u-proj-money--claude-worktrees-x/memory/a.md", "- private\n")
+	writeHome(t, env, ".basecamp/claude-config.json", `{"memorySkip": ["money"]}`)
+	files := collectConfigs(env)
+	if len(files) != 1 || files[0].RepoPath != "claude/memory/-u-proj-app/memory/MEMORY.md" {
+		var got []string
+		for _, f := range files {
+			got = append(got, f.RepoPath)
+		}
+		t.Fatalf("files = %v", got)
 	}
 }

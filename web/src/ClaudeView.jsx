@@ -204,6 +204,11 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
                 <dd>
                   {mem.files ? `${mem.files} files in ${mem.projects} ${mem.projects === 1 ? 'project' : 'projects'}` : 'None yet'}
                   {mem.files > 0 && <> <BackupBadge state={mem.backup} /></>}
+                  {mem.skippedFiles > 0 && (
+                    <div className="weak tiny">
+                      {mem.skippedFiles} more in {mem.skippedProjects} {mem.skippedProjects === 1 ? 'project' : 'projects'} stay on this Mac (memorySkip)
+                    </div>
+                  )}
                 </dd>
               </div>
             </dl>
