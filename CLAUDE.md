@@ -131,18 +131,21 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-13)
 
-00000. **Claude page and Claude backup** (2026-12-13, branch `claude/claude-tab`): the nightly
-       save now also takes `~/.claude/skills` (not `synced/`, which claude.ai restores),
-       `~/.claude/hooks`, `~/.claude/scheduled-tasks`, `keybindings.json`, each project's
-       `~/.claude/projects/*/memory/`, the MCP servers from `~/.claude.json` (generated
-       `claude/mcp-servers.json`; restore prints a `claude mcp add-json` line per server) and the
-       Claude desktop app's `claude_desktop_config.json`. Dir entries take a `Keep` filter. New
-       Claude page shows all of it with a backup badge per item. After merge: deploy, open
-       `/#claude` on the live page, then either wait for the 03:00 save or use Configs' Save to
-       push the 72 new files. Optional: write `~/.basecamp/claude-config.json` with the
-       claude-know-how README as `learningQueue` and the AI radar page in `links`.
-       Not covered on purpose: `~/.claude/planning` (private finance and health notes) and the
-       `~/Documents/claude` hub (a git repo with no remote).
+00000. **Claude page and Claude backup** (PR #17, merged and deployed 2026-12-13, live bundle
+       index-DlQrlr3V.js; first save dotfiles b52d130): the nightly save also takes
+       `~/.claude/skills` (not `synced/`, which claude.ai restores), `~/.claude/hooks`,
+       `~/.claude/scheduled-tasks`, `keybindings.json`, each project's `~/.claude/projects/*/memory/`,
+       the MCP servers from `~/.claude.json` (generated `claude/mcp-servers.json`; restore prints a
+       `claude mcp add-json` line per server) and the desktop app's `claude_desktop_config.json`.
+       Dir entries take a `Keep` builder. The Claude page shows it all with a backup badge per item.
+       **Memory skip** (2026-12-13, branch `claude/memory-skip`): `memorySkip` in
+       `~/.basecamp/claude-config.json` keeps named projects' auto memory off the backup (Mario's
+       Mac skips `financial-insider`, whose memory held finance notes). After merge and deploy, the
+       24 files saved in b52d130 still need `git rm -r` from `~/.basecamp/dotfiles/claude/memory/`
+       (save never deletes); doing it before deploy would let the old binary save them again.
+       Older dotfiles commits keep a copy unless the history is rewritten.
+       Not covered on purpose: `~/.claude/planning` (private) and the `~/Documents/claude` hub
+       (a git repo with no remote). Optional: `learningQueue` and `links` in the same config file.
 
 0000. **Named launchers** (2026-12-12, branch `claude/named-agents`): System Settings' Login Items
       listed every agent that starts `/bin/bash` as "bash". basecamp's jobs now start a symlink to

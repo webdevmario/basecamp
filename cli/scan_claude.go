@@ -6,8 +6,10 @@ package main
 //
 // Optional ~/.basecamp/claude-config.json adds your own links and a learning queue:
 //
-//	{ "learningQueue": "~/notes/claude-queue.md", "links": [{ "label": "AI news", "url": "https://..." }] }
+//	{ "learningQueue": "~/notes/claude-queue.md", "links": [{ "label": "AI news", "url": "https://..." }],
+//	  "memorySkip": ["private-project"] }
 //
+// memorySkip keeps those projects' auto memory out of the backup (see claudeMemoryKeep).
 // The learning queue is the first markdown table in that file with "Feature" and "Status" columns.
 
 import (
@@ -94,6 +96,9 @@ type ClaudeMemory struct {
 	Projects int    `json:"projects"`
 	Files    int    `json:"files"`
 	Backup   string `json:"backup"`
+	// Left out of the backup by memorySkip.
+	SkippedProjects int `json:"skippedProjects,omitempty"`
+	SkippedFiles    int `json:"skippedFiles,omitempty"`
 }
 
 type ClaudeLearning struct {
@@ -108,6 +113,7 @@ type ClaudeLink struct {
 
 type ClaudeConfig struct {
 	LearningQueue string       `json:"learningQueue,omitempty"`
+	MemorySkip    []string     `json:"memorySkip,omitempty"` // project folders whose auto memory stays off the backup
 	Links         []ClaudeLink `json:"links,omitempty"`
 }
 
@@ -264,18 +270,24 @@ func buildClaudeReport(env *dotEnv, dataDir string) ClaudeReport {
 		rep.Preferences = markdownBullets(data, "## Learned preferences")
 	}
 
+	cfg, ok, err := loadClaudeConfig(filepath.Join(dataDir, "claude-config.json"))
+
 	projectsDir := filepath.Join(claudeDir, "projects")
 	for _, dir := range subdirs(projectsDir) {
 		n := 0
 		walkFiles(filepath.Join(dir, "memory"), func(string) { n++ })
-		if n > 0 {
+		switch {
+		case n == 0:
+		case memorySkipped(cfg.MemorySkip, filepath.Base(dir)):
+			rep.Memory.SkippedProjects++
+			rep.Memory.SkippedFiles += n
+		default:
 			rep.Memory.Projects++
 			rep.Memory.Files += n
 		}
 	}
 	rep.Memory.Backup = idx.of(projectsDir)
 
-	cfg, ok, err := loadClaudeConfig(filepath.Join(dataDir, "claude-config.json"))
 	rep.Configured = ok
 	if err != nil {
 		rep.Errors = append(rep.Errors, err.Error())

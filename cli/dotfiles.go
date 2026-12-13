@@ -27,9 +27,9 @@ type configEntry struct {
 	// RepoPath is where the copy lives in the dotfiles repo (a folder for Dir entries).
 	RepoPath string
 	Dir      bool
-	// Keep, for a Dir entry, picks which files (path relative to the folder) are saved.
-	// Without it every file is.
-	Keep func(rel string) bool
+	// Keep, for a Dir entry, builds the test that picks which files (path relative to the
+	// folder) are saved. Without it every file is.
+	Keep func(env *dotEnv) func(rel string) bool
 	// PlistXML stores a plist as XML so it diffs as text.
 	PlistXML bool
 	// Generate builds the content (Brewfile, extension list). Generated entries
@@ -196,7 +196,11 @@ func collectEntry(env *dotEnv, entry configEntry) []*configFile {
 	src = env.abs(src)
 
 	if entry.Dir {
-		return collectDir(env, base, src, entry.Keep)
+		var keep func(string) bool
+		if entry.Keep != nil {
+			keep = entry.Keep(env)
+		}
+		return collectDir(env, base, src, keep)
 	}
 
 	f := base
