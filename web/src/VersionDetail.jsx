@@ -38,6 +38,8 @@ export default function VersionDetail({ item, onClose }) {
 
   const pkgName = s => splitPkg(s).name;
   const primary = item.versions[0];
+  const single = item.versions.length === 1;
+  const baseline = primary.label === 'current' ? 'current' : 'reference';
   const selected = item.versions[activeIdx];
   const isCurrent = activeIdx === 0;
   const rows = compareVersions(primary, selected, isCurrent);
@@ -53,11 +55,11 @@ export default function VersionDetail({ item, onClose }) {
   }
 
   return (
-    <Modal title={item.name} subtitle={`${item.versions.length} versions via ${item.versionManager}`}
-      onClose={onClose} width="44rem" initialFocus={selectRef}>
+    <Modal title={item.name} subtitle={`${single ? primary.version : item.versions.length + ' versions'} via ${item.versionManager}`}
+      onClose={onClose} width="44rem" initialFocus={single ? undefined : selectRef}>
       <div className="modal-body">
-        <label className="label" htmlFor={selectId}>Version to compare with the current one</label>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+        {!single && <label className="label" htmlFor={selectId}>Version to compare with the {baseline} one</label>}
+        <div style={{ display: single ? 'none' : 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
           <select id={selectId} ref={selectRef} className="select" value={activeIdx}
             onChange={e => setActiveIdx(parseInt(e.target.value, 10))} style={{ maxWidth: '100%' }}>
             {item.versions.map((v, i) => {
@@ -66,7 +68,7 @@ export default function VersionDetail({ item, onClose }) {
                 const thisPkgs = new Set((v.globals || []).map(pkgName));
                 gapCount = (primary.globals || []).filter(g => !thisPkgs.has(pkgName(g))).length;
               }
-              const label = v.version + (v.label ? ` (${v.label})` : '') + (i === 0 && v.label !== 'current' ? ' · current' : '') + (gapCount > 0 ? ` · ${gapCount} missing` : '');
+              const label = v.version + (v.label ? ` (${v.label})` : '') + (i === 0 && v.label !== 'current' ? ' · reference' : '') + (gapCount > 0 ? ` · ${gapCount} missing` : '');
               return <option key={v.version} value={i}>{label}</option>;
             })}
           </select>
@@ -92,7 +94,7 @@ export default function VersionDetail({ item, onClose }) {
             <div key={row.name} className="row pkg-grid">
               <div className="a-name mono" style={{ overflowWrap: 'anywhere' }}>
                 {row.name}
-                {row.status === 'differs' && <span className="weak tiny" style={{ marginLeft: '0.5rem' }}>current: {row.currentVersion}</span>}
+                {row.status === 'differs' && <span className="weak tiny" style={{ marginLeft: '0.5rem' }}>{baseline}: {row.currentVersion}</span>}
               </div>
               <div className="a-ver mono weak tiny">{row.version || '-'}</div>
               <div className="a-status">{!isCurrent && <Badge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Badge>}</div>
@@ -102,7 +104,7 @@ export default function VersionDetail({ item, onClose }) {
 
         {syncCmd && (
           <div style={{ marginTop: '1.5rem' }}>
-            <div className="eyebrow" style={{ marginBottom: '0.5rem' }}>Command to match the current version</div>
+            <div className="eyebrow" style={{ marginBottom: '0.5rem' }}>Command to match the {baseline} version</div>
             <pre className="code" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{syncCmd}</pre>
           </div>
         )}

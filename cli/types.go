@@ -25,17 +25,18 @@ type Meta struct {
 }
 
 type Category struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	Icon  string `json:"icon"`
-	Desc  string `json:"desc"`
-	Items []Item `json:"items"`
+	ID       string   `json:"id"`
+	Label    string   `json:"label"`
+	Icon     string   `json:"icon"`
+	Desc     string   `json:"desc"`
+	Items    []Item   `json:"items"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 type Item struct {
 	Name       string `json:"name"`
 	Detail     string `json:"detail,omitempty"`
-	Status     string `json:"status"` // active, current, running, outdated, stale
+	Status     string `json:"status"` // Inventory status, interpreted by web/src/health.js
 	SystemNote string `json:"systemNote,omitempty"`
 	UserNote   string `json:"userNote,omitempty"`
 

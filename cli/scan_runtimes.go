@@ -1,12 +1,21 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 )
+
+func runtimeVersion(out, name string) string {
+	parts := strings.Fields(out)
+	if len(parts) < 2 || parts[0] != name {
+		return ""
+	}
+	return parts[1]
+}
 
 func scanRuntimes() Category {
 	var items []Item
@@ -61,12 +70,9 @@ func scanRuntimes() Category {
 			SystemNote: note,
 		})
 	} else if commandExists("ruby") {
-		version := run("ruby", "--version")
-		items = append(items, Item{
-			Name:   "Ruby",
-			Detail: fmt.Sprintf("%s via system", strings.Fields(version)[1]),
-			Status: "current",
-		})
+		if v := runtimeVersion(run("ruby", "--version"), "ruby"); v != "" {
+			items = append(items, Item{Name: "Ruby", Detail: v + " via system", Status: "current"})
+		}
 	}
 
 	// Go
@@ -126,14 +132,9 @@ func scanRuntimes() Category {
 
 	// Deno
 	if commandExists("deno") {
-		version := run("deno", "--version")
-		firstLine := strings.Split(version, "\n")[0]
-		ver := strings.TrimPrefix(firstLine, "deno ")
-		items = append(items, Item{
-			Name:   "Deno",
-			Detail: fmt.Sprintf("%s via brew", ver),
-			Status: "current",
-		})
+		if v := runtimeVersion(run("deno", "--version"), "deno"); v != "" {
+			items = append(items, Item{Name: "Deno", Detail: v, Status: "current"})
+		}
 	}
 
 	// Bun
@@ -141,7 +142,7 @@ func scanRuntimes() Category {
 		version := run("bun", "--version")
 		items = append(items, Item{
 			Name:   "Bun",
-			Detail: fmt.Sprintf("%s via brew", version),
+			Detail: version,
 			Status: "current",
 		})
 	}
@@ -267,23 +268,11 @@ func readPackageVersion(pkgDir string) string {
 	if err != nil {
 		return ""
 	}
-	// Quick and dirty version extraction without full JSON parse
-	content := string(data)
-	idx := strings.Index(content, `"version"`)
-	if idx == -1 {
+	var pkg struct{ Version string }
+	if json.Unmarshal(data, &pkg) != nil {
 		return ""
 	}
-	rest := content[idx+9:]
-	start := strings.Index(rest, `"`)
-	if start == -1 {
-		return ""
-	}
-	rest = rest[start+1:]
-	end := strings.Index(rest, `"`)
-	if end == -1 {
-		return ""
-	}
-	return rest[:end]
+	return pkg.Version
 }
 
 // scanPythonPyenv scans pyenv-managed Python versions
@@ -350,19 +339,9 @@ func listPipGlobals(version string) []string {
 	lines := runLines(pipBin, "list", "--format=freeze")
 	globals := []string{} // never null in JSON: the UI iterates it
 	for _, line := range lines {
-		// Format: package==version
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
+		if name, v, ok := pipPackage(line); ok {
+			globals = append(globals, name+"@"+v)
 		}
-		// Convert == to @
-		pkg := strings.Replace(line, "==", "@", 1)
-		// Skip standard lib packages
-		name := strings.Split(pkg, "@")[0]
-		if isStdPythonPkg(name) {
-			continue
-		}
-		globals = append(globals, pkg)
 	}
 	return globals
 }

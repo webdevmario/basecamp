@@ -15,20 +15,29 @@ const commandTimeout = 60 * time.Second
 
 // run executes a command and returns trimmed stdout, or empty string on error or timeout
 func run(name string, args ...string) string {
+	out, err := runOutput(name, args...)
+	if err != nil {
+		return ""
+	}
+	return out
+}
+
+// Distinguish a failed command from a successful check with no results.
+func runOutput(name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
+	return strings.TrimSpace(string(out)), err
 }
 
 // runLines executes a command and returns stdout split by newlines, filtered empty
 func runLines(name string, args ...string) []string {
-	raw := run(name, args...)
+	return outputLines(run(name, args...))
+}
+
+func outputLines(raw string) []string {
 	if raw == "" {
 		return nil
 	}

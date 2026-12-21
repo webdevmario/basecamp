@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Clock, Play, RefreshCw, TriangleAlert } from 'lucide-react';
-import { Alert, Badge, ICON, ICON_SM, clickable } from './components';
+import { Alert, Badge, ICON, ICON_SM, SearchField, clickable } from './components';
+import { matchTerms } from './health';
 
 // The Jobs tab: every scheduled LaunchAgent, whether its last run worked, and backups that are
 // stale or don't reach the offsite image. Data: GET /jobs.json, written by `basecamp jobs`
@@ -45,12 +46,18 @@ export function useJobs() {
   return { ...state, reload: load };
 }
 
-/** The sidebar count: jobs that need attention (red), else warnings, else nothing. */
+function jobNeedsReview(job) {
+  return job.red || job.status === 'warning' || RED.has(job.status);
+}
+
 export function jobsCount(jobs) {
-  if (!jobs.data) return null;
-  const red = jobs.data.jobs.filter(j => j.red).length;
-  const warn = jobs.data.jobs.filter(j => j.status === 'warning').length;
-  return red ? { n: red, tone: 'error' } : warn ? { n: warn, tone: 'warning' } : null;
+  const flagged = (jobs.data?.jobs || []).filter(jobNeedsReview);
+  const red = flagged.some(j => j.red || RED.has(j.status));
+  return flagged.length ? { n: flagged.length, tone: red ? 'error' : 'warning' } : null;
+}
+
+export function jobsStale(data) {
+  return data && (!(Date.parse(data.generatedAt) > 0) || Date.now() - Date.parse(data.generatedAt) > 60 * 60_000);
 }
 
 // ---------- time helpers ----------
@@ -141,6 +148,7 @@ function NightTimeline({ jobs }) {
   const { start, end } = layout;
   const span = end - start;
   const pct = m => `${((m - start) / span) * 100}%`;
+  // Label only widely spaced times. The half-hour grid stays aligned with the bars.
   const ticks = [];
   for (let m = start; m <= end; m += 30) ticks.push(m);
 
@@ -154,13 +162,10 @@ function NightTimeline({ jobs }) {
         </span>
       </div>
       <div className="timeline-grid">
-        <div />
-        <div style={{ position: 'relative', height: '1.25rem' }}>
-          {ticks.map(m => (
-            <span key={m} className="mono weak tiny" style={{ position: 'absolute', left: pct(m), transform: 'translateX(-50%)' }}>
-              {m % 60 === 0 ? fmtHM(m) : ''}
-            </span>
-          ))}
+        <div className="time-axis mono weak tiny">
+          <span>{fmtHM(start)}</span>
+          {span >= 120 && <span>{fmtHM(start + span / 2)}</span>}
+          <span>{fmtHM(end)}</span>
         </div>
         {rows.map(j => {
           const color = toneColor(statusCfg(j.status).tone);
@@ -347,6 +352,8 @@ function JobDetail({ job }) {
 export default function JobsView({ jobs }) {
   const { data, error, loading, reload } = jobs;
   const [open, setOpen] = useState({});
+  const [query, setQuery] = useState('');
+  const [review, setReview] = useState(false);
   const [showThirdParty, setShowThirdParty] = useState(false);
   const toggle = label => setOpen(o => ({ ...o, [label]: !o[label] }));
 
@@ -362,11 +369,16 @@ export default function JobsView({ jobs }) {
     );
   }
 
-  const scheduled = data.jobs.filter(j => j.kind === 'calendar' || j.kind === 'interval');
-  const services = data.jobs.filter(j => j.kind === 'service');
-  const other = data.jobs.filter(j => !['calendar', 'interval', 'service'].includes(j.kind));
-  const red = data.jobs.filter(j => j.red);
-  const stale = Date.now() - new Date(data.generatedAt) > 60 * 60_000;
+  const all = data.jobs || [];
+  const count = jobsCount(jobs);
+  const filtering = review || !!query.trim();
+  const shown = all.filter(j => (!review || jobNeedsReview(j)) &&
+    matchTerms(query, [j.label, j.kind, j.schedule, j.status, j.command, ...(j.reasons || [])]));
+  const scheduled = shown.filter(j => j.kind === 'calendar' || j.kind === 'interval');
+  const services = shown.filter(j => j.kind === 'service');
+  const other = shown.filter(j => !['calendar', 'interval', 'service'].includes(j.kind));
+  const monitoredServices = all.filter(j => j.kind === 'service');
+  const stale = jobsStale(data);
   const gaps = (data.findings || []).filter(f => f.level !== 'info');
   // Group /tmp notes so five services don't take ten lines
   const tmpLabels = [...new Set(gaps.filter(f => /wiped on reboot/.test(f.text)).map(f => f.label))];
@@ -392,6 +404,7 @@ export default function JobsView({ jobs }) {
         </button>
       </div>
 
+      {error && <Alert tone="error">Reload failed ({error}). Showing the previous report.</Alert>}
       {stale && (
         <Alert tone="warning">
           The last check is over an hour old. Check that <code>com.basecamp-jobs</code> is loaded: <code>launchctl print gui/$UID/com.basecamp-jobs</code>.
@@ -399,9 +412,11 @@ export default function JobsView({ jobs }) {
       )}
 
       <div className="card strip">
-        <Badge tone={red.length ? 'error' : 'success'}>{red.length ? `${red.length} need${red.length === 1 ? 's' : ''} attention` : 'All jobs fine'}</Badge>
-        <span className="stat"><strong>{scheduled.length}</strong><span className="weak">scheduled</span></span>
-        <span className="stat"><strong>{services.filter(s => s.status === 'running').length}/{services.length}</strong><span className="weak">services up</span></span>
+        <Badge tone={count?.tone || (all.length && !stale && !error ? 'success' : 'neutral')}>
+          {count ? count.n + ' to review' : !all.length ? 'No jobs found' : stale || error ? 'Previous report' : 'No alerts'}
+        </Badge>
+        <span className="stat"><strong>{all.filter(j => j.kind === 'calendar' || j.kind === 'interval').length}</strong> scheduled</span>
+        {monitoredServices.length > 0 && <span className="stat"><strong>{monitoredServices.filter(j => j.status === 'running').length}/{monitoredServices.length}</strong> services up</span>}
         {data.offsite?.image && (
           <span className="stat" style={{ flexWrap: 'wrap' }}><span className="weak">Offsite</span><span className="mono tiny">{data.offsite.image}</span><span className="weak">{when(data.offsite.at)}</span></span>
         )}
@@ -425,23 +440,29 @@ export default function JobsView({ jobs }) {
         </section>
       )}
 
-      <NightTimeline jobs={scheduled} />
-
-      <section className="card" style={{ overflow: 'hidden', marginBottom: '1.5rem' }} aria-label="Scheduled jobs">
-        {listHead}
-        {scheduled.map(j => <JobRow key={j.label} job={j} open={!!open[j.label]} onToggle={() => toggle(j.label)} />)}
-      </section>
-
-      {services.length > 0 && (
-        <section style={{ marginBottom: '1.5rem' }}>
-          <h2 className="eyebrow" style={{ marginBottom: '0.5rem' }}>Always-on services</h2>
-          <div className="card" style={{ overflow: 'hidden' }}>
-            {[...services, ...other].map(j => <JobRow key={j.label} job={j} open={!!open[j.label]} onToggle={() => toggle(j.label)} />)}
-          </div>
-        </section>
+      <div className="inventory-tools">
+        <SearchField label="Search monitored jobs" value={query} onChange={setQuery} />
+        {(count || review) && <label className="check-label">
+          <input type="checkbox" checked={review} onChange={e => setReview(e.target.checked)} />
+          To review ({count?.n || 0})
+        </label>}
+        <span role="status" className="weak tiny">{filtering && shown.length + ' of '}{all.length} jobs</span>
+      </div>
+      {!filtering && <NightTimeline jobs={scheduled} />}
+      {filtering && !shown.length && <div className="empty">No matching jobs. Try clearing the filters.</div>}
+      {[['Scheduled jobs', scheduled], ['Always-on services', services], ['Other jobs', other]].map(([title, rows]) =>
+        rows.length > 0 && (
+          <section className="result-group" key={title} aria-label={title}>
+            <h2 className="cl-h">{title} <span className="weak">· {rows.length}</span></h2>
+            <div className="card" style={{ overflow: 'hidden' }}>
+              {listHead}
+              {rows.map(j => <JobRow key={j.label} job={j} open={!!open[j.label]} onToggle={() => toggle(j.label)} />)}
+            </div>
+          </section>
+        )
       )}
 
-      {data.thirdParty?.length > 0 && (
+      {!filtering && data.thirdParty?.length > 0 && (
         <section style={{ marginBottom: '1.5rem' }}>
           <button className="btn btn-tertiary interactive" onClick={() => setShowThirdParty(v => !v)} aria-expanded={showThirdParty}
             style={{ paddingLeft: 0, textDecoration: 'none', fontSize: 'var(--text-small)' }}>
@@ -461,11 +482,14 @@ export default function JobsView({ jobs }) {
         </section>
       )}
 
-      <p className="weak tiny" style={{ lineHeight: 1.6, maxWidth: '65ch' }}>
+      <details>
+        <summary className="job-help interactive">Job status files</summary>
+        <p className="weak tiny" style={{ lineHeight: 1.6, maxWidth: '65ch' }}>
         A job can say what it did by writing <code>{'~/Library/Application Support/jobs/<label>.json'}</code>{' '}
         with <code>ok</code>, <code>started</code>, <code>finished</code> and <code>summary</code> (see the README).
         {data.wantsStatusFile?.length > 0 && <> None of these do yet: <span className="mono">{data.wantsStatusFile.join(', ')}</span>.</>}
-      </p>
+        </p>
+      </details>
     </div>
   );
 }
