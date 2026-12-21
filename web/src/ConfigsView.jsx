@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, CloudUpload, RefreshCw } from 'lucide-react';
-import { Alert, Badge, ICON, ICON_SM, clickable } from './components';
+import { Alert, Badge, ICON, ICON_SM, SearchField, clickable } from './components';
+import { matchTerms } from './health';
 
 // Configs tab: what basecamp keeps saved in the private dotfiles repo.
 // Data comes from `basecamp serve` (GET /api/dotfiles, POST /api/dotfiles/save).
@@ -117,6 +118,7 @@ export default function ConfigsView() {
   const [saving, setSaving] = useState(false);
   const [lastResult, setLastResult] = useState(null);
   const [openRows, setOpenRows] = useState({});
+  const [query, setQuery] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
 
   const load = useCallback(() => {
@@ -140,8 +142,9 @@ export default function ConfigsView() {
 
   const files = useMemo(() => {
     const all = status?.files || [];
-    return onlyPending ? all.filter(f => f.status !== 'synced') : all;
-  }, [status, onlyPending]);
+    return all.filter(f => (!onlyPending || f.status !== 'synced') &&
+      matchTerms(query, [f.group, f.label, f.source, f.repoPath, f.status]));
+  }, [status, onlyPending, query]);
   const groups = useMemo(() => groupFiles(files), [files]);
   const counts = status?.counts || {};
   const pending = (counts.changed || 0) + (counts.new || 0);
@@ -196,6 +199,7 @@ basecamp dotfiles save --push`}</pre>
       {status?.unpushed > 0 && pending === 0 && (
         <Alert tone="warning">{status.unpushed} save{status.unpushed === 1 ? ' is' : 's are'} not pushed yet.</Alert>
       )}
+      {error && <Alert tone="error">Couldn’t refresh configs ({error}). Showing the previous check.</Alert>}
       {lastResult && <SaveNotice res={lastResult} />}
 
       <div className="card strip">
@@ -203,16 +207,20 @@ basecamp dotfiles save --push`}</pre>
         {['synced', 'changed', 'new', 'blocked', 'missing'].filter(k => k === 'synced' || counts[k] > 0).map(k => (
           <Badge key={k} tone={STATUS[k].tone}>{counts[k] || 0} {STATUS[k].label.toLowerCase()}</Badge>
         ))}
-        <label className="check-label" style={{ marginLeft: 'auto' }}>
+      </div>
+      <div className="inventory-tools">
+        <SearchField label="Search config files" value={query} onChange={setQuery} />
+        <label className="check-label">
           <input type="checkbox" checked={onlyPending} onChange={e => setOnlyPending(e.target.checked)} />
           Hide in-sync files
         </label>
+        <span role="status" className="weak tiny">{files.length} of {status?.files?.length || 0} files</span>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
         {groups.length === 0 && (
           <div className="card empty">
-            {!status ? 'Checking your configs…' : onlyPending ? 'Everything matches the last save.' : 'No configs found.'}
+            {!status ? 'Checking your configs…' : query.trim() ? 'No matches. Try another search or show in-sync files.' : onlyPending ? 'Everything matches the last save.' : 'No configs found.'}
           </div>
         )}
         {groups.map(g => (

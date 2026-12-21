@@ -1,75 +1,40 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os/exec"
+	"sort"
 	"strings"
 )
 
 func scanGlobalPackages() Category {
 	items := []Item{} // never null in JSON
 
+	var warnings []string
+
 	// npm global packages
 	if commandExists("npm") {
-		// Format: /path/to/node_modules/pkg:pkg@version. The first line is the
-		// global prefix itself (".../lib:lib@"), which isn't a package.
-		lines := runLines("npm", "list", "-g", "--depth=0", "--parseable", "--long")
-		if len(lines) > 0 {
-			for _, line := range lines {
-				parts := strings.SplitN(line, ":", 2)
-				if len(parts) < 2 || !strings.Contains(parts[0], "node_modules") {
-					continue
-				}
-				pkgInfo := parts[1]
-				atIdx := strings.LastIndex(pkgInfo, "@")
-				if atIdx <= 0 || atIdx == len(pkgInfo)-1 {
-					continue
-				}
-				name := pkgInfo[:atIdx]
-				version := pkgInfo[atIdx+1:]
-
-				// Skip npm itself
-				if name == "npm" || name == "corepack" {
-					continue
-				}
-
-				status := "current"
-				systemNote := ""
-
-				// Check for known deprecated packages
-				systemNote = checkDeprecatedNPM(name)
-				if systemNote != "" {
-					status = "stale"
-				}
-
-				items = append(items, Item{
-					Name:       name,
-					Detail:     fmt.Sprintf("%s · npm", version),
-					Status:     status,
-					SystemNote: systemNote,
-				})
-			}
+		out, err := runOutput("npm", "list", "-g", "--depth=0", "--json")
+		// npm can print useful JSON and still exit nonzero for invalid dependencies.
+		packages, parseErr := npmPackages(out)
+		if err != nil || parseErr != nil {
+			warnings = append(warnings, "The npm package list may be incomplete.")
 		}
+		items = append(items, packages...)
 	}
 
 	// pip3 global packages. Skipped with pyenv (counted under Runtimes) and for Apple's
 	// /usr/bin/pip3, whose packages ship with the Command Line Tools rather than being yours.
 	pip3, _ := exec.LookPath("pip3")
 	if pip3 != "" && pip3 != "/usr/bin/pip3" && !commandExists("pyenv") {
-		lines := runLines("pip3", "list", "--format=freeze")
-		for _, line := range lines {
-			line = strings.TrimSpace(line)
-			if line == "" {
-				continue
-			}
-			parts := strings.SplitN(line, "==", 2)
-			name := parts[0]
-			version := ""
-			if len(parts) > 1 {
-				version = parts[1]
-			}
-
-			if isStdPythonPkg(name) {
+		out, err := runOutput("pip3", "list", "--format=freeze")
+		if err != nil {
+			warnings = append(warnings, "The pip package list may be incomplete.")
+		}
+		for _, line := range outputLines(out) {
+			name, version, ok := pipPackage(line)
+			if !ok {
 				continue
 			}
 
@@ -83,31 +48,61 @@ func scanGlobalPackages() Category {
 
 	// cargo global packages
 	if commandExists("cargo") {
-		lines := runLines("cargo", "install", "--list")
-		var currentPkg string
-		for _, line := range lines {
-			if !strings.HasPrefix(line, " ") && strings.Contains(line, " v") {
-				parts := strings.Fields(line)
-				if len(parts) >= 2 {
-					currentPkg = parts[0]
-					version := strings.Trim(parts[1], "v:")
-					items = append(items, Item{
-						Name:   currentPkg,
-						Detail: fmt.Sprintf("%s · cargo", version),
-						Status: "current",
-					})
-				}
+		out, err := runOutput("cargo", "install", "--list")
+		if err != nil {
+			warnings = append(warnings, "The cargo package list may be incomplete.")
+		}
+		for _, line := range outputLines(out) {
+			// Package headings end in a colon. Indented executable names follow.
+			fields := strings.Fields(line)
+			if len(fields) < 2 || !strings.HasSuffix(line, ":") || !strings.HasPrefix(fields[1], "v") {
+				continue
+			}
+			version := strings.TrimSuffix(strings.TrimPrefix(fields[1], "v"), ":")
+			if version != "" {
+				items = append(items, Item{Name: fields[0], Detail: version + " · cargo", Status: "current"})
 			}
 		}
 	}
 
 	return Category{
-		ID:    "globals",
-		Label: "Global packages",
-		Icon:  "📦",
-		Desc:  "npm, pip, and cargo global installs",
-		Items: items,
+		Warnings: warnings,
+		ID:       "globals",
+		Label:    "Global packages",
+		Icon:     "📦",
+		Desc:     "npm, pip, and cargo global installs",
+		Items:    items,
 	}
+}
+
+// Read only top-level packages. npm's text output can include paths and link targets.
+func npmPackages(raw string) ([]Item, error) {
+	var report struct {
+		Dependencies map[string]struct{ Version string }
+	}
+	if err := json.Unmarshal([]byte(raw), &report); err != nil {
+		return nil, err
+	}
+	var items []Item
+	for name, pkg := range report.Dependencies {
+		if name == "npm" || name == "corepack" || name == "" || pkg.Version == "" {
+			continue
+		}
+		note := checkDeprecatedNPM(name)
+		status := "current"
+		if note != "" {
+			status = "stale"
+		}
+		items = append(items, Item{Name: name, Detail: pkg.Version + " · npm", Status: status, SystemNote: note})
+	}
+	sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
+	return items, nil
+}
+
+func pipPackage(line string) (string, string, bool) {
+	name, version, ok := strings.Cut(strings.TrimSpace(line), "==")
+	return name, version, ok && name != "" && version != "" && !isStdPythonPkg(name) &&
+		!strings.ContainsAny(name+version, " \t@=")
 }
 
 func checkDeprecatedNPM(name string) string {

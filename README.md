@@ -89,11 +89,16 @@ live scan and notes.
 
 ## Dashboard
 
-- **Health**: items marked outdated (a newer version exists) or stale (probably a leftover) lower
-  the score. "Show issues only" filters to them.
-- **Notes**: the ＋ on any row. Saved on the server, so every device sees the same notes.
-- **Runtimes**: click a runtime with several versions (nvm, pyenv) to compare their global packages
-  and get the command that copies missing ones over.
+- **Overview** opens by default. Jobs, Projects and Claude backup each show their own status.
+  Every page has a direct link, including `/#services`, `/#configs` and `/#playbook`.
+- **Inventory** scores the share of scanned items without review flags. Filter by **To review**
+  to see outdated, stale, failed and unrecognized states. A loaded launch agent can be idle.
+  Only a running state or process ID counts as running. Ports are defaults.
+- **Search** matches all words across inventory names, details, runtime packages and notes.
+  Jobs, Projects and Configs have their own search fields.
+- **Notes** open with the plus or pencil on each row and sync across devices.
+- **Runtimes** shows global packages for nvm and pyenv. Choose **Compare versions** to see
+  differences and a command to install missing packages.
 - **Configs**: what `basecamp dotfiles` keeps saved, with diffs and a Save button.
 - **Jobs** (`/#jobs`): every scheduled LaunchAgent, its last run and result, a timeline of the
   night, log tails, and whether each backup is fresh and reaches the offsite image. See

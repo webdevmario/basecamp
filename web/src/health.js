@@ -4,68 +4,62 @@ export function percent(good, total) {
   return total > 0 ? Math.floor((good / total) * 100) : 100;
 }
 
+const normal = new Set(['active', 'current', 'running', 'loaded', 'stopped', 'unloaded', 'configured', 'scheduled']);
+
+export function needsReview(item) {
+  return !normal.has(item.status);
+}
+
 export function assessCategory(cat) {
   const items = cat.items || [];
   const total = items.length;
-  const stale = items.filter(i => i.status === 'stale').length;
-  const outdated = items.filter(i => i.status === 'outdated').length;
-  const good = total - stale - outdated;
-  const score = percent(good, total);
-  const insights = [];
-
-  if (cat.id === 'dotfiles') {
-    items.filter(i => i.status === 'stale').forEach(f =>
-      insights.push({ type: 'cleanup', text: `${f.name}: ${f.systemNote || 'may be unused'}` }));
-    const shellFiles = items.filter(i => i.name.match(/\.(bash|zsh|zprofile)/));
-    if (shellFiles.length > 3)
-      insights.push({ type: 'observe', text: `${shellFiles.length} shell config files detected; some may be redundant` });
-  }
-
-  if (cat.id === 'vscode') {
-    items.filter(i => i.status === 'stale').forEach(e =>
-      insights.push({ type: 'cleanup', text: `${e.name}: ${e.systemNote || 'may be removable'}` }));
-  }
-
-  if (cat.id === 'globals') {
-    items.filter(i => i.status === 'stale').forEach(p =>
-      insights.push({ type: 'cleanup', text: `${p.name}: ${p.systemNote || 'potentially replaceable'}` }));
-  }
-
-  if (cat.id === 'security') {
-    items.filter(i => i.status === 'stale').forEach(k =>
-      insights.push({ type: 'security', text: `${k.name}: ${k.systemNote}` }));
-    if (items.some(i => i.name.toLowerCase().includes('rsa')))
-      insights.push({ type: 'security', text: 'Consider migrating remaining RSA keys to ed25519' });
-  }
-
-  if (cat.id === 'versions')
-    insights.push({ type: 'observe', text: `${items.length} runtimes across ${new Set(items.map(i => (i.detail || '').split(' via ')[1]).filter(Boolean)).size} version managers` });
-
-  if (cat.id === 'fonts') {
-    items.filter(i => i.status === 'stale').forEach(f =>
-      insights.push({ type: 'cleanup', text: `${f.name}: ${f.systemNote || 'not referenced in active configs'}` }));
-  }
-
-  if (cat.id === 'macos')
-    insights.push({ type: 'observe', text: 'These preferences reset on a new machine; the playbook captures them' });
-
-  if (cat.id === 'services') {
-    const r = items.filter(i => i.status === 'running').length;
-    insights.push({ type: 'observe', text: `${r} services at startup; review whether you need them all daily` });
-  }
-
-  return { score, stale, outdated, good, total, insights };
+  const issues = items.filter(needsReview).length;
+  return { score: percent(total - issues, total), total, issues };
 }
 
-export function globalHealth(categories, healthMap) {
-  const all = categories.flatMap(c => c.items || []);
-  const good = all.filter(i => !['stale', 'outdated'].includes(i.status)).length;
-  return percent(good, all.length);
+export function globalHealth(categories) {
+  const items = categories.flatMap(c => c.items || []);
+  return percent(items.length - items.filter(needsReview).length, items.length);
 }
 
-export function totalIssues(categories, healthMap) {
-  return categories.reduce((a, c) => {
-    const h = healthMap[c.id];
-    return a + (h ? h.stale + h.outdated : 0);
-  }, 0);
+export function matchTerms(query, fields) {
+  const haystack = fields.join(' ').toLowerCase();
+  return query.toLowerCase().trim().split(/\s+/).every(word => haystack.includes(word));
+}
+
+export function filterInventory(categories, query, review, noteFor) {
+  return categories.map(cat => ({
+    ...cat,
+    items: (cat.items || []).filter(item => {
+      if (review && !needsReview(item)) return false;
+      if (!query.trim()) return true;
+      return matchTerms(query, [
+        cat.label, item.name, item.detail, item.systemNote, item.status, noteFor(cat.id, item.name),
+        ...(item.versions || []).flatMap(v => [v.version, ...(v.globals || [])]),
+      ]);
+    }),
+  })).filter(cat => cat.items.length);
+}
+
+// An empty category can have items: null in older reports.
+function validItem(item) {
+  return typeof item?.name === 'string' &&
+    [item.status, item.detail, item.systemNote].every(v => v == null || typeof v === 'string') &&
+    (item.versions == null || (Array.isArray(item.versions) && item.versions.every(v =>
+      typeof v?.version === 'string' &&
+      (v.globals == null || (Array.isArray(v.globals) && v.globals.every(g => typeof g === 'string'))))));
+}
+
+export function readScan(data) {
+  if (typeof data?.meta?.hostname !== 'string' || !Array.isArray(data.categories) || !data.categories.length) {
+    throw new Error('Invalid scan data');
+  }
+  for (const cat of data.categories) {
+    if (typeof cat?.id !== 'string' || typeof cat.label !== 'string' ||
+        (cat.warnings != null && (!Array.isArray(cat.warnings) || !cat.warnings.every(w => typeof w === 'string'))) ||
+        (cat.items != null && (!Array.isArray(cat.items) || !cat.items.every(validItem)))) {
+      throw new Error('Invalid inventory category');
+    }
+  }
+  return data;
 }

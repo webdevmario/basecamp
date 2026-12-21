@@ -2,24 +2,35 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
+
+// Ignore diagnostics printed by the CLI alongside extension IDs.
+var extensionLine = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.[a-zA-Z0-9_.-]+(@[a-zA-Z0-9+_.-]+)?$`)
 
 func scanVSCode() Category {
 	if !commandExists("code") {
 		return Category{
 			ID: "vscode", Label: "VS Code", Icon: "💎",
-			Desc:  "VS Code CLI not found: install the 'code' command from VS Code",
-			Items: nil,
+			Desc:     "Extensions and editor configuration",
+			Warnings: []string{"Install the 'code' command from VS Code to check extensions."},
+			Items:    nil,
 		}
 	}
 
 	var items []Item
 
 	// Get installed extensions
-	extensions := runLines("code", "--list-extensions", "--show-versions")
-	for _, ext := range extensions {
-		// Format: publisher.name@version
+	var warnings []string
+	out, err := runOutput("code", "--list-extensions", "--show-versions")
+	if err != nil {
+		warnings = append(warnings, "VS Code extensions could not be listed.")
+	}
+	for _, ext := range outputLines(out) {
+		if !extensionLine.MatchString(ext) {
+			continue
+		}
 		parts := strings.SplitN(ext, "@", 2)
 		id := parts[0]
 		version := ""
@@ -69,11 +80,12 @@ func scanVSCode() Category {
 	}
 
 	return Category{
-		ID:    "vscode",
-		Label: "VS Code",
-		Icon:  "💎",
-		Desc:  "Extensions and editor configuration",
-		Items: items,
+		Warnings: warnings,
+		ID:       "vscode",
+		Label:    "VS Code",
+		Icon:     "💎",
+		Desc:     "Extensions and editor configuration",
+		Items:    items,
 	}
 }
 

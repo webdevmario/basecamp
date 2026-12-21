@@ -1,8 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
-  ArrowUp, Check, CircleCheck, CircleDashed, CircleX, Clock, Code, Copy, Download, Eraser, Eye,
-  FolderGit2, GitBranch, Sparkles, Info, KeyRound, Layers, Monitor, Package, Play, ScrollText, Server, ShieldAlert,
-  Terminal, TriangleAlert, Type, X,
+  ArrowUp, Check, CircleCheck, CircleDashed, CircleX, Clock, Code, Copy, Download, Search,
+  FolderGit2, GitBranch, Sparkles, Info, KeyRound, Layers, Monitor, Package, Play, ScrollText, Server,
+  LayoutDashboard, Terminal, TriangleAlert, Type, X,
 } from 'lucide-react';
 
 // Outline icons (Lucide), per the practical style. Sized in rem so they grow with the text.
@@ -13,7 +13,7 @@ export const ICON_SM = { size: '1rem', strokeWidth: 2, 'aria-hidden': true };
 const CATEGORY_ICONS = {
   dotfiles: Terminal, vscode: Code, versions: Layers, globals: Package, fonts: Type,
   macos: Monitor, security: KeyRound, services: Server, jobs: Clock, configs: FolderGit2, playbook: ScrollText,
-  projects: GitBranch, claude: Sparkles,
+  overview: LayoutDashboard, projects: GitBranch, claude: Sparkles,
 };
 export function CategoryIcon({ id, ...props }) {
   const Icon = CATEGORY_ICONS[id] || CircleDashed;
@@ -37,12 +37,18 @@ const STATUS_CONFIG = {
   active:  { tone: 'success', label: 'OK', icon: Check },
   current: { tone: 'success', label: 'OK', icon: Check },
   running: { tone: 'success', label: 'Running', icon: Play },
+  scheduled: { tone: 'neutral', label: 'Scheduled', icon: Clock },
+  loaded: { tone: 'neutral', label: 'Loaded' },
+  stopped: { tone: 'neutral', label: 'Stopped' },
+  configured: { tone: 'neutral', label: 'At login' },
+  unloaded: { tone: 'neutral', label: 'Not loaded' },
+  failed: { tone: 'error', label: 'Failed' },
   outdated:{ tone: 'warning', label: 'Update', icon: ArrowUp },
   stale:   { tone: 'error', label: 'Review', icon: TriangleAlert },
 };
 
 export function StatusBadge({ status }) {
-  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.active;
+  const cfg = STATUS_CONFIG[status] || { tone: 'warning', label: 'Unknown' };
   return <Badge tone={cfg.tone} icon={cfg.icon}>{cfg.label}</Badge>;
 }
 
@@ -72,7 +78,22 @@ export function ScoreRing({ score, size = 52, label }) {
   );
 }
 
-export const INSIGHT_ICONS = { cleanup: Eraser, update: ArrowUp, observe: Eye, security: ShieldAlert };
+export function SearchField({ label, value, onChange }) {
+  const id = useId();
+  const input = useRef(null);
+  return (
+    <div className="search-field">
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="search-box">
+        <Search {...ICON} />
+        <input id={id} ref={input} className="input" type="search" value={value}
+          onChange={e => onChange(e.target.value)} />
+        {value && <button className="icon-btn interactive" aria-label="Clear search"
+          onClick={() => { onChange(''); input.current.focus(); }}><X {...ICON} /></button>}
+      </div>
+    </div>
+  );
+}
 
 // Calls onEscape when Escape is pressed (not while an IME is composing text).
 export function useEscape(onEscape, active = true) {

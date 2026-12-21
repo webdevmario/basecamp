@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, ExternalLink, Info, Pencil, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
-import { Alert, Badge, CopyButton, ICON, ICON_SM, clickable } from './components';
+import { Alert, Badge, CopyButton, ICON, ICON_SM, SearchField, clickable } from './components';
+import { matchTerms } from './health';
 import { timeAgo } from './ConfigsView';
 import { getNote } from './notes';
 
@@ -232,6 +233,7 @@ function ProjectDetail({ p, note }) {
 export default function ProjectsView({ projects, notes, onOpenNote }) {
   const { data, error, loading, reload } = projects;
   const [open, setOpen] = useState({});
+  const [query, setQuery] = useState('');
   const [hideClean, setHideClean] = useState(true);
 
   if (!data) {
@@ -249,7 +251,9 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
   const list = data.projects || [];
   const attention = list.filter(p => p.status === 'attention').length;
   const tidy = list.filter(p => p.status === 'tidy').length;
-  const shown = hideClean ? list.filter(p => p.status !== 'clean') : list;
+  const shown = list.filter(p => (!hideClean || p.status !== 'clean') && matchTerms(query, [
+    p.name, p.branch, p.remote, p.lastSubject, getNote(notes, 'projects', p.name), ...(p.issues || []).map(i => i.text),
+  ]));
   const roots = data.roots || [];
 
   return (
@@ -282,21 +286,25 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
         <>
           <div className="card strip">
             <Badge tone={attention ? 'warning' : 'success'}>
-              {attention ? `${attention} with work only on this Mac` : 'Everything is on a remote'}
+              {attention ? `${attention} with work only on this Mac` : 'No unexpected local work'}
             </Badge>
-            <span className="stat"><strong>{list.length}</strong><span className="weak">repos</span></span>
+            <span className="stat"><strong>{list.length}</strong><span className="weak">folders</span></span>
             {tidy > 0 && <span className="stat"><strong>{tidy}</strong><span className="weak">to tidy up</span></span>}
-            <label className="check-label" style={{ marginLeft: 'auto' }}>
+          </div>
+          <div className="inventory-tools">
+            <SearchField label="Search projects and notes" value={query} onChange={setQuery} />
+            <label className="check-label">
               <input type="checkbox" checked={hideClean} onChange={e => setHideClean(e.target.checked)} />
-              Hide repos with nothing to do
+              Hide clean projects
             </label>
+            <span role="status" className="weak tiny">{shown.length} of {list.length} folders</span>
           </div>
 
           <section className="card" style={{ overflow: 'hidden' }} aria-label="Repos">
             <div className="proj-grid grid-head eyebrow list-head">
               <span className="a-badge">Status</span><span className="a-name">Repo</span><span className="a-info">What to do</span><span className="a-last">Last commit</span><span className="a-note" /><span className="a-chev" />
             </div>
-            {shown.length === 0 && <div className="empty">Every repo is committed, pushed and tidy.</div>}
+            {shown.length === 0 && <div className="empty">{query.trim() ? 'No matches. Try another search or show clean projects.' : 'No projects need attention.'}</div>}
             {shown.map(p => (
               <ProjectRow key={p.path} p={p} open={!!open[p.path]}
                 onToggle={() => setOpen(o => ({ ...o, [p.path]: !o[p.path] }))}

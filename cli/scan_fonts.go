@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -82,14 +83,19 @@ func scanFonts() Category {
 			systemNote = checkFontUsage(fam.name)
 		}
 
+		unit := "variants"
+		if fam.variants == 1 {
+			unit = "variant"
+		}
 		items = append(items, Item{
 			Name:       fam.name,
-			Detail:     fmt.Sprintf("%d variants · %s", fam.variants, source),
+			Detail:     fmt.Sprintf("%d %s · %s", fam.variants, unit, source),
 			Status:     "active",
 			SystemNote: systemNote,
 		})
 	}
 
+	sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
 	return Category{
 		ID:    "fonts",
 		Label: "Fonts",
