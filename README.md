@@ -71,6 +71,7 @@ live scan and notes.
 | `basecamp dotfiles restore [--apply]` | Copy saved configs back (dry run without `--apply`) |
 | `basecamp dotfiles schedule` | Save and push every night at 03:00 (launchd) |
 | `basecamp projects [-pretty]` | Check the git repos in your project folders (see Projects below) |
+| `basecamp board [-pretty]` | Group your projects by whose move is next, from your own notes (see Board below) |
 | `basecamp jobs` | Check scheduled jobs and backups into `~/.basecamp/jobs.json` ([docs/jobs.md](docs/jobs.md)) |
 
 ## Server API
@@ -85,6 +86,7 @@ live scan and notes.
 | `POST /api/dotfiles/save` | Save changed configs, commit and push (needs an `X-Basecamp` header) |
 | `GET /jobs.json` | The latest jobs report (Jobs tab) |
 | `GET /api/projects` | The Projects page: every repo, checked live (about a second) |
+| `GET /api/board` | The Board page: your notes files and repos, read live (about a second and a half) |
 | `GET /api/jobs/status` | One green/red answer for Springboard, CORS open |
 
 ## Dashboard
@@ -118,6 +120,28 @@ live scan and notes.
   `localOnly` folders are kept off any remote on purpose, so having no remote (or not being in
   git) is noted but not flagged. Without
   the file it looks in `~/Developer`, `~/Projects`, `~/code` and `~/src`.
+- **Board** (`/#board`): every project grouped by whose move is next: Waiting on you, Ready for
+  Claude, Try it and report, Nothing pending. It reads your own markdown notes and never writes to
+  them. Cards also show open pull requests, uncommitted files, and notes that are a week or more
+  older than the repo's last commit. Say where the notes are in `~/.basecamp/board-config.json`:
+
+  ```json
+  { "board": "~/notes/BOARD.md", "review": "~/notes/REVIEW.md" }
+  ```
+
+  The board is any markdown table with a Project (or Thing) column. The others are found by name:
+
+  ```markdown
+  | Project | Move | Do next | Notes live in | Next / pending | Touched |
+  |---|---|---|---|---|---|
+  | app | Me, REVIEW A | Pick a colour | CLAUDE.md | Live. Next: pick a colour. | 12-21 |
+  ```
+
+  **Move** is `Claude`, `Try`, `None`, or your name for "waiting on you". `REVIEW A` links the row to
+  that entry in the review file, and `private` keeps the details of both off the page. The optional
+  review file has one `## A. Title (what's asked)` heading per decision, most urgent first; "5 min",
+  "yes/no" or "by Dec 31" in the brackets becomes a label. Open pull requests come from the `gh`
+  CLI, when it's installed and signed in, at most every 5 minutes.
 - **Setup playbook**: a bash script that reinstalls your Homebrew packages (from the saved Brewfile), VS Code extensions, macOS
   defaults and runtimes. Copy it or download it as a `.sh`.
 

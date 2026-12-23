@@ -21,6 +21,7 @@ import (
 //	GET/PUT /api/notes per-item notes (notes_http.go)
 //	GET  /jobs.json, /api/jobs/status   see jobs_http.go
 //	GET  /api/projects the git repos in the project folders (scan_projects.go)
+//	GET  /api/board    projects by whose move is next, from the user's notes (scan_board.go)
 //	GET  /*            the dashboard (webDir)
 func runServe(addr, webDir, dataDir string) {
 	dataDir = expandHome(dataDir)
@@ -74,6 +75,7 @@ func runServe(addr, webDir, dataDir string) {
 	registerDotfilesRoutes(mux)
 	registerJobsRoutes(mux, dataDir)
 	registerClaudeRoutes(mux, dataDir)
+	registerBoardRoutes(mux, dataDir)
 
 	// Checked live on every request (about a second for 30 repos); one check at a time.
 	var projectsMu sync.Mutex
