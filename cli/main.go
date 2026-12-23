@@ -17,6 +17,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  serve   Serve the dashboard and the latest scan (-addr, -web, -data)")
 	fmt.Fprintln(os.Stderr, "  dotfiles  Keep configs saved in a private repo (status, diff, save, restore)")
 	fmt.Fprintln(os.Stderr, "  projects  Check the git repos in your project folders (-pretty)")
+	fmt.Fprintln(os.Stderr, "  board   Group projects by whose move is next, from your notes (-pretty)")
 	fmt.Fprintln(os.Stderr, "  claude  Show the Claude setup (skills, hooks, MCP servers) and its backup (-pretty)")
 	fmt.Fprintln(os.Stderr, "  jobs    Check scheduled jobs (LaunchAgents) and backups into ~/.basecamp/jobs.json (-h for flags)")
 }
@@ -54,6 +55,8 @@ func main() {
 		runJobs(args[1:])
 	case "projects":
 		runProjects(args[1:])
+	case "board":
+		runBoard(args[1:])
 	case "claude":
 		runClaude(args[1:])
 	default:

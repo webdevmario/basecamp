@@ -14,11 +14,13 @@ Mac (paths, hostnames, keys, dotfile contents).
   returns a `Category`), `types.go` (JSON shape), `helpers.go` (`run`, `runLines`, file helpers),
   `serve.go` (HTTP server). Jobs: `scan_jobs.go` (plists, launchctl, logs, snapshots, status
   rules), `jobs_cmd.go` (`basecamp jobs`, notify-once state), `jobs_http.go` (routes). Projects: `scan_projects.go` (`basecamp projects`,
-  `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches).
+  `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches). Board:
+  `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
-  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page).
+  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page),
+  `BoardView.jsx` (Board page), `markdown.jsx` (the little markdown it shows; React elements, never HTML).
 - Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
   scheduled tasks, settings, learned preferences, auto memory, each with its backup state) and
   `dotfiles_claude.go` (the Claude part of the backup manifest, group "Claude"). Optional
@@ -92,6 +94,13 @@ Mac (paths, hostnames, keys, dotfile contents).
 - Status values the UI understands: `active`, `current`, `running` (good), `outdated`, `stale`
   (count as issues and lower the score).
 
+- Board page: the notes files are the only copy of the data, so basecamp only reads them. Never put a
+  row, a name or a path from them in this repo, its tests or a PR. Rows marked `private` have their
+  details dropped in Go, before the API answers. Open PRs (`gh search prs`, cached 5 minutes) are the
+  page's one network call; everything else is offline.
+- A `position: fixed` element inside `.slide-in` is pinned to the page, not the window (the animation
+  leaves a transform). Render dialogs outside it, or with `createPortal` as `BoardView.jsx` does.
+
 ## Design and usability rules (2026-12-11 usability pass)
 
 Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`, **dark mode only**
@@ -116,7 +125,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 - Rows that open something (jobs, configs, runtimes with several versions) spread `clickable()` from
   `components.jsx`, so Enter and Space work and they can be tabbed to. Buttons inside them stop
   propagation.
-- Dialogs use `<Modal>`: Escape, the scrim and the X close it, Tab stays inside, focus goes back to
+- Board cards are all one height (name, two lines, status line) so rows line up across the columns;
+  Mario wants things to look even. A card shows one badge and counts the rest (`cardBadges` order).
+- Dialogs use `<Modal>` (`side` makes it a panel on the right): Escape, the scrim and the X close it, Tab stays inside, focus goes back to
   the opener. Labels sit above fields with the hint between; no placeholder text.
 - Nothing moves after a tap: busy buttons keep their label with `aria-busy` (dimmed, icon spins); a
   label that changes reserves the longer width (Copy script/Copied).
@@ -129,7 +140,13 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   <steps>`. The 2026-12-11 walkthrough covers every screen; only the Configs checkbox (26px, inside a
   48px label) is flagged, by design.
 
-## Open work (as of 2026-12-13)
+## Open work (as of 2026-12-23)
+
+000000. **Board page** (2026-12-23, branch `claude/board-page`): projects by whose move is next, read from
+        Mario's notes hub. The hub's board has Move and Do next columns for it, and
+        `~/.basecamp/board-config.json` is in place on the Mac. After merge: deploy with
+        `scripts/install-service.sh`, then check `/#board` on the live page. Next: Mario refines the
+        design with ChatGPT. Not built: editing or moving cards from the page.
 
 00000. **Claude page and Claude backup** (PR #17, merged and deployed 2026-12-13, live bundle
        index-DlQrlr3V.js; first save dotfiles b52d130): the nightly save also takes

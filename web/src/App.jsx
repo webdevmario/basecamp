@@ -9,6 +9,7 @@ import { useNotes, getNote } from './notes';
 import NoteModal from './NoteModal';
 import VersionDetail from './VersionDetail';
 import ConfigsView from './ConfigsView';
+import BoardView, { useBoard } from './BoardView';
 import JobsView, { useJobs, jobsCount } from './JobsView';
 import ProjectsView, { useProjects, projectsCount } from './ProjectsView';
 import ClaudeView, { useClaude, claudeCount } from './ClaudeView';
@@ -20,7 +21,7 @@ const EMPTY_DATA = {
 };
 
 // Pages that aren't scan categories. Jobs keeps its #jobs link (Springboard's Jobs tile opens it).
-const PAGES = { overview: 'Overview', jobs: 'Jobs', projects: 'Projects', claude: 'Claude', configs: 'Configs', playbook: 'Setup playbook' };
+const PAGES = { overview: 'Overview', board: 'Board', jobs: 'Jobs', projects: 'Projects', claude: 'Claude', configs: 'Configs', playbook: 'Setup playbook' };
 
 export default function App() {
   const [data, setData] = useState(null);
@@ -39,6 +40,7 @@ export default function App() {
   const jobs = useJobs();
   const projects = useProjects();
   const claude = useClaude();
+  const board = useBoard();
   const dismissMenu = () => {
     setNavOpen(false);
     requestAnimationFrame(() => menu.current?.focus());
@@ -90,6 +92,9 @@ export default function App() {
     if (next === 'projects' && !projects.loading) projects.reload();
     if (next === 'claude' && !claude.loading) claude.reload();
   };
+
+  // Read the notes when the page opens, by a tap or a direct link, not on every other page
+  useEffect(() => { if (route === 'board') board.reload(); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cat = data?.categories.find(c => c.id === route);
   const view = cat?.id ?? (Object.hasOwn(PAGES, route) ? route : 'overview');
@@ -161,6 +166,7 @@ export default function App() {
         </div>
         <div className="navigation">
           <NavItem id="overview" label="Overview" current={view === 'overview'} onClick={() => go('overview')} />
+          <NavItem id="board" label="Board" current={view === 'board'} onClick={() => go('board')} />
           <NavItem id="jobs" label="Jobs" current={view === 'jobs'} count={jobCount} onClick={() => go('jobs')} />
           <NavItem id="projects" label="Projects" current={view === 'projects'} count={projectsCount(projects)} onClick={() => go('projects')} />
           <NavItem id="claude" label="Claude" current={view === 'claude'} count={claudeCount(claude)} onClick={() => go('claude')} />
@@ -198,7 +204,9 @@ export default function App() {
             {notesError && <Alert tone="error">Your last note wasn't saved to the server ({notesError}). Open it and save it again.</Alert>}
           </div>
         )}
-        {view === 'jobs' ? (
+        {view === 'board' ? (
+          <BoardView board={board} />
+        ) : view === 'jobs' ? (
           <JobsView jobs={jobs} />
         ) : view === 'projects' ? (
           <ProjectsView projects={projects} notes={notes} onOpenNote={setModalItem} />

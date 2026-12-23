@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowUp, Check, CircleCheck, CircleDashed, CircleX, Clock, Code, Copy, Download, Search,
-  FolderGit2, GitBranch, Sparkles, Info, KeyRound, Layers, Monitor, Package, Play, ScrollText, Server,
+  FolderGit2, GitBranch, Sparkles, SquareKanban, Info, KeyRound, Layers, Monitor, Package, Play, ScrollText, Server,
   LayoutDashboard, Terminal, TriangleAlert, Type, X,
 } from 'lucide-react';
 
@@ -13,7 +13,7 @@ export const ICON_SM = { size: '1rem', strokeWidth: 2, 'aria-hidden': true };
 const CATEGORY_ICONS = {
   dotfiles: Terminal, vscode: Code, versions: Layers, globals: Package, fonts: Type,
   macos: Monitor, security: KeyRound, services: Server, jobs: Clock, configs: FolderGit2, playbook: ScrollText,
-  overview: LayoutDashboard, projects: GitBranch, claude: Sparkles,
+  overview: LayoutDashboard, board: SquareKanban, projects: GitBranch, claude: Sparkles,
 };
 export function CategoryIcon({ id, ...props }) {
   const Icon = CATEGORY_ICONS[id] || CircleDashed;
@@ -108,8 +108,8 @@ export function useEscape(onEscape, active = true) {
 }
 
 // A dialog: closes on Escape, the scrim or the X; keeps Tab inside; puts focus back on the
-// control that opened it.
-export function Modal({ title, subtitle, onClose, width = '36rem', initialFocus, children }) {
+// control that opened it. `side` makes it a full-height panel on the right (a bottom sheet on phones).
+export function Modal({ title, subtitle, onClose, width = '36rem', side, initialFocus, children }) {
   const titleId = useId();
   const box = useRef(null);
   useEscape(onClose);
@@ -127,7 +127,7 @@ export function Modal({ title, subtitle, onClose, width = '36rem', initialFocus,
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
   return (
-    <div className="modal-scrim" onClick={onClose}>
+    <div className={`modal-scrim${side ? ' side' : ''}`} onClick={onClose}>
       <div className="modal" ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         onKeyDown={trap} onClick={e => e.stopPropagation()} style={{ width }}>
         <div className="modal-head">
