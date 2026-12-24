@@ -73,6 +73,27 @@ func TestNotesCorruptFile(t *testing.T) {
 	}
 }
 
+// If the corrupt file can't be moved aside it must stay as it is: a save that read it as empty
+// would replace the only copy.
+func TestNotesCorruptFileThatCannotMove(t *testing.T) {
+	srv, path := notesServer(t)
+	os.WriteFile(path, []byte("{not json"), 0o644)
+	os.Chmod(filepath.Dir(path), 0o500)
+	t.Cleanup(func() { os.Chmod(filepath.Dir(path), 0o700) })
+	req, _ := http.NewRequest("PATCH", srv.URL+"/api/notes", strings.NewReader(`{"a::x":"new"}`))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("status %d, want 500", res.StatusCode)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "{not json" {
+		t.Fatalf("the file changed: %q", got)
+	}
+}
+
 func TestNotesRejectsNonObject(t *testing.T) {
 	srv, _ := notesServer(t)
 	req, _ := http.NewRequest("PATCH", srv.URL+"/api/notes", strings.NewReader(`null`))

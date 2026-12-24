@@ -222,7 +222,7 @@ func TestSlots(t *testing.T) {
 
 func TestLineTime(t *testing.T) {
 	cases := map[string]string{
-		"2026-11-24T09:10:06.214Z Backup written: x":   "2026-11-24 03:10",
+		"2026-11-24T09:10:06.214Z Backup written: x":    "2026-11-24 03:10",
 		"2026-11-24 03:30:06 wrote /x/stacks.dump":      "2026-11-24 03:30",
 		"=== 2026-11-24 05:00:05 ===":                   "2026-11-24 05:00",
 		"[2026-11-24 03:30] start":                      "2026-11-24 03:30",

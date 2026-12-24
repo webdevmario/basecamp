@@ -81,8 +81,10 @@ func readNotes(path string) (map[string]string, error) {
 	}
 	var notes map[string]string
 	if err := json.Unmarshal(data, &notes); err != nil || notes == nil {
+		if err := os.Rename(path, path+".bad"); err != nil {
+			return nil, err // still in place: reading it as empty would let the next save replace it
+		}
 		log.Printf("notes: %s is not a JSON object of notes; moved to %s.bad", path, path)
-		os.Rename(path, path+".bad")
 		return map[string]string{}, nil
 	}
 	return notes, nil

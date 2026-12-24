@@ -116,3 +116,14 @@ func daysSince(t time.Time) int {
 	}
 	return int(time.Since(t).Hours() / 24)
 }
+
+// titleWords starts each word with a capital: "jetbrains mono" -> "Jetbrains Mono".
+func titleWords(s string) string {
+	words := strings.Split(s, " ")
+	for i, w := range words {
+		if w != "" {
+			words[i] = strings.ToUpper(w[:1]) + w[1:]
+		}
+	}
+	return strings.Join(words, " ")
+}

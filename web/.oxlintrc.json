@@ -1,0 +1,65 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  // Shared lint rules for every app. The master copy is devkit/templates/code/oxlintrc.json.
+  // A rule is an error or it's off. The only warnings are size and React refactoring hints.
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y", "import", "promise"],
+  "categories": { "correctness": "error" },
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "warn" },
+  "env": { "browser": true, "node": true, "es2024": true },
+  "rules": {
+    // Failures must be handled, shown, or explained in a comment
+    "eslint/no-empty": "error",
+    "eslint/no-empty-function": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "allowForKnownSafeCalls": [
+          { "from": "package", "package": "node:test", "name": ["test", "it", "describe", "suite"] },
+          { "from": "package", "package": "react-router", "name": "NavigateFunction" }
+        ]
+      }
+    ],
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false } }],
+
+    // Types
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": "error",
+
+    // Plain, current JavaScript
+    "eslint/eqeqeq": ["error", "smart"],
+    "eslint/no-var": "error",
+    "eslint/prefer-const": "error",
+    "eslint/no-unused-vars": [
+      "error",
+      { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrorsIgnorePattern": "^_" }
+    ],
+
+    // Structure
+    "import/no-cycle": "error",
+    "eslint/max-lines": ["warn", { "max": 500, "skipBlankLines": true, "skipComments": true }],
+    "eslint/complexity": ["warn", { "max": 20 }],
+
+    // React: broken hooks are errors, refactoring hints are warnings
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/set-state-in-effect": "warn",
+    "react/refs": "warn",
+    "react/purity": "warn",
+    "react/immutability": "warn",
+
+    // Off: too many false alarms in our code when tried on 2026-12-24
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/no-autofocus": "off",
+    "typescript/no-base-to-string": "off",
+    "typescript/no-misused-spread": "off",
+    "typescript/restrict-template-expressions": "off",
+    "typescript/require-array-sort-compare": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.*", "**/test/**", "**/tests/**"],
+      "rules": { "eslint/no-empty-function": "off", "eslint/max-lines": "off" }
+    }
+  ]
+}
