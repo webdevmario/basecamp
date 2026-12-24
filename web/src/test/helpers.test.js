@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { percent, assessCategory, globalHealth } from "../health";
-import { cleanNotes, applyNoteChanges } from "../notes";
+import { cleanNotes, applyNoteChanges, withLocalNotes } from "../notes";
 import { splitPkg, generatePlaybook } from "../playbook";
 
 describe("health scores", () => {
@@ -21,6 +21,15 @@ describe("notes", () => {
   });
   it("applies changes, empty text deletes", () => {
     expect(applyNoteChanges({ a: "x", b: "y" }, { a: "", c: "z" })).toEqual({ b: "y", c: "z" });
+  });
+});
+
+describe("notes written while the server was away", () => {
+  it("adds them, and keeps both when each side has its own", () => {
+    const server = { a: "old", same: "x", longer: "x and more" };
+    const local = { a: "new", b: "only here", same: "x", longer: "x" };
+    expect(withLocalNotes(server, local)).toEqual({ a: "old\n\nnew", b: "only here" });
+    expect(withLocalNotes(server, {})).toEqual({});
   });
 });
 

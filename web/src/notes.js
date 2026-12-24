@@ -16,6 +16,17 @@ export function cleanNotes(raw) {
   return out;
 }
 
+// The server's notes plus any written while it couldn't be reached. When both have a note for the same
+// item, the browser's text goes under the server's, so neither is lost.
+export function withLocalNotes(server, local) {
+  const changes = {};
+  for (const [k, v] of Object.entries(local)) {
+    if (!server[k]) changes[k] = v;
+    else if (!server[k].includes(v)) changes[k] = `${server[k]}\n\n${v}`;
+  }
+  return changes;
+}
+
 // Applies changes ({key: text}, '' deletes) to notes, returning a new object.
 export function applyNoteChanges(notes, changes) {
   const next = { ...notes };
@@ -52,8 +63,12 @@ function patchServer(changes) {
   });
 }
 
+const notSaved = (e) =>
+  `Your last note wasn't saved to the server (${e.message}). Open it and save it again.`;
+
 // useNotes returns [notes, saveNote, error]. saveNote(categoryId, itemName, text) saves one
-// note ('' deletes it). error is set when the last save didn't reach the server.
+// note ('' deletes it). error is a message to show when the notes
+// didn't load or the last save didn't reach the server.
 export function useNotes() {
   const [notes, setNotes] = useState({});
   const [error, setError] = useState(null);
@@ -68,7 +83,7 @@ export function useNotes() {
       early.current = {};
       setNotes(applyNoteChanges(base, pending));
       if (Object.keys(pending).length) {
-        if (m === "server") patchServer(pending).catch((e) => setError(e.message));
+        if (m === "server") patchServer(pending).catch((e) => setError(notSaved(e)));
         else saveLocal(applyNoteChanges(base, pending));
       }
     };
@@ -76,20 +91,24 @@ export function useNotes() {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((raw) => {
         const server = cleanNotes(raw);
-        // One-time move of this browser's old notes up to the server. If that fails, the
-        // server notes still show and the old ones stay in this browser for next time.
-        const moving = Object.fromEntries(Object.entries(local).filter(([k]) => !(k in server)));
-        if (Object.keys(moving).length) {
-          patchServer(moving).then(
-            () => localStorage.removeItem(STORAGE_KEY),
-            () => {},
-          );
-        } else {
-          localStorage.removeItem(STORAGE_KEY);
-        }
-        finish("server", { ...server, ...moving });
+        // Add what was written while the server couldn't be reached. If that fails, the server's
+        // notes still show and this browser keeps its own for next time.
+        const adding = withLocalNotes(server, local);
+        const added = Object.keys(adding).length ? patchServer(adding) : Promise.resolve();
+        added.then(
+          () => localStorage.removeItem(STORAGE_KEY),
+          () => {
+            // kept in this browser, tried again on the next load
+          },
+        );
+        finish("server", { ...server, ...adding });
       })
-      .catch(() => finish("local", local));
+      .catch((e) => {
+        finish("local", local);
+        setError(
+          `Your notes didn't load (${e.message}). Anything you write now stays in this browser until they load again.`,
+        );
+      });
   }, []);
 
   const saveNote = (categoryId, itemName, text) => {
@@ -102,7 +121,7 @@ export function useNotes() {
     if (mode.current === null) Object.assign(early.current, change);
     else if (mode.current === "server") {
       setError(null);
-      patchServer(change).catch((e) => setError(e.message));
+      patchServer(change).catch((e) => setError(notSaved(e)));
     }
   };
 

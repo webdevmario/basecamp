@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { Alert, Badge, ICON, ICON_SM, clickable } from "./components";
 import { timeAgo } from "./ConfigsView";
+import { useReport } from "./useReport";
 
 // Claude page: what Claude Code and the Claude desktop app are set up with on this Mac, and
 // whether each piece is in the config backup (the Configs tab saves it to the private repo).
@@ -18,21 +19,7 @@ export const BACKUP = {
 const LEARNING_TONE = { "in my workflow": "success", "tried once": "information", "read up": "neutral" };
 
 export function useClaude() {
-  const [state, setState] = useState({ data: null, error: null, loading: true });
-  const load = useCallback(() => {
-    setState((s) => ({ ...s, loading: true }));
-    return fetch("/api/claude", { cache: "no-store" })
-      .then((r) => {
-        if (!r.ok) throw new Error(`basecamp API answered ${r.status}`);
-        return r.json();
-      })
-      .then((data) => setState({ data, error: null, loading: false }))
-      .catch((err) => setState((s) => ({ ...s, error: err.message, loading: false })));
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
-  return { ...state, reload: load };
+  return useReport("/api/claude");
 }
 
 /** The sidebar count: Claude files the backup refuses because they look like secrets. */

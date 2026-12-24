@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -13,6 +13,7 @@ import { Alert, Badge, CopyButton, ICON, ICON_SM, SearchField, clickable } from 
 import { matchTerms } from "./health";
 import { timeAgo } from "./ConfigsView";
 import { getNote } from "./notes";
+import { useReport } from "./useReport";
 
 // Projects page: the git repos in the project folders, and the work in them that exists only on
 // this Mac. Data comes from `basecamp serve` (GET /api/projects), checked live and offline:
@@ -25,23 +26,7 @@ export const PROJECT_STATUS = {
 };
 
 export function useProjects() {
-  const [state, setState] = useState({ data: null, error: null, loading: true });
-  const load = useCallback(() => {
-    setState((s) => ({ ...s, loading: true }));
-    return fetch("/api/projects", { cache: "no-store" })
-      .then((r) => {
-        if (!r.ok) throw new Error(`basecamp API answered ${r.status}`);
-        return r.json();
-      })
-      .then((data) => setState({ data, error: null, loading: false }))
-      .catch((err) => setState((s) => ({ ...s, error: err.message, loading: false })));
-  }, []);
-  useEffect(() => {
-    load();
-    const id = setInterval(load, 5 * 60_000);
-    return () => clearInterval(id);
-  }, [load]);
-  return { ...state, reload: load };
+  return useReport("/api/projects", { every: 5 * 60_000 });
 }
 
 /** The sidebar count: repos with work only on this Mac. */

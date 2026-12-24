@@ -49,7 +49,7 @@ func scanVSCode() Category {
 			}
 			// Convert kebab-case to title
 			displayName = strings.ReplaceAll(displayName, "-", " ")
-			displayName = strings.Title(displayName)
+			displayName = titleWords(displayName)
 		}
 
 		status := "active"

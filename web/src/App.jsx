@@ -104,7 +104,7 @@ export default function App() {
   // Read the notes when the page opens, by a tap or a direct link, not on every other page
   useEffect(() => {
     if (route === "board") board.reload();
-  }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [route]); // oxlint-disable-line react-hooks/exhaustive-deps -- only when the page changes
 
   const cat = data?.categories.find((c) => c.id === route);
   const view = cat?.id ?? (Object.hasOwn(PAGES, route) ? route : "overview");
@@ -178,6 +178,7 @@ export default function App() {
         </span>
         <img src="/favicon.svg?v=2" alt="" width="32" height="32" />
       </header>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a tap outside; Escape and Close do the same */}
       <div className="scrim" data-open={navOpen || undefined} onClick={dismissMenu} />
 
       <nav className="sidebar" data-open={navOpen || undefined} aria-label="Sections">
@@ -267,11 +268,7 @@ export default function App() {
         {(scanError || notesError) && (
           <div className="page" style={{ paddingBottom: 0 }}>
             {scanError && <Alert tone="error">{scanError}</Alert>}
-            {notesError && (
-              <Alert tone="error">
-                Your last note wasn't saved to the server ({notesError}). Open it and save it again.
-              </Alert>
-            )}
+            {notesError && <Alert tone="error">{notesError}</Alert>}
           </div>
         )}
         {view === "board" ? (

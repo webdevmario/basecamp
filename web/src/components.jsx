@@ -224,7 +224,7 @@ export function Modal({ title, subtitle, onClose, width = "36rem", side, initial
       clearTimeout(t);
       opener?.focus?.();
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // oxlint-disable-line react-hooks/exhaustive-deps -- once, when it opens
   const trap = (e) => {
     if (e.key !== "Tab") return;
     const f = box.current.querySelectorAll(
@@ -242,7 +242,9 @@ export function Modal({ title, subtitle, onClose, width = "36rem", side, initial
     }
   };
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a tap outside; Escape and Close do the same
     <div className={`modal-scrim${side ? " side" : ""}`} onClick={onClose}>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- keeps Tab inside the dialog */}
       <div
         className="modal"
         ref={box}
@@ -303,31 +305,34 @@ export function copyText(text) {
       ta.select();
       const ok = document.execCommand("copy");
       ta.remove();
-      ok ? resolve() : reject(new Error("copy failed"));
+      if (ok) resolve();
+      else reject(new Error("copy failed"));
     };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(resolve, fallback);
     else fallback();
   });
 }
 
-/** A button that copies text and says "Copied" for a moment. It reserves its width so nothing shifts. */
+/** A button that copies text and says how it went for a moment. It reserves its width so nothing shifts. */
 export function CopyButton({ text, label = "Copy", minWidth = "10.5rem", className = "btn interactive" }) {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState(null); // null, "Copied" or "Not copied"
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const show = (text, ms) => {
+    setResult(text);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setResult(null), ms);
+  };
   const copy = () =>
     copyText(text).then(
-      () => {
-        setCopied(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), 1500);
-      },
-      () => {},
+      () => show("Copied", 1500),
+      () => show("Not copied", 4000),
     );
+  const Icon = result === "Copied" ? Check : result ? TriangleAlert : Copy;
   return (
     <button className={className} onClick={copy} style={{ minWidth }}>
-      {copied ? <Check {...ICON} /> : <Copy {...ICON} />}
-      {copied ? "Copied" : label}
+      <Icon {...ICON} />
+      {result ?? label}
     </button>
   );
 }

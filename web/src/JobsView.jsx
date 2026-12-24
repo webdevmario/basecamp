@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Clock, Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { Alert, Badge, ICON, ICON_SM, SearchField, clickable } from "./components";
 import { matchTerms } from "./health";
+import { useReport } from "./useReport";
 
 // The Jobs tab: every scheduled LaunchAgent, whether its last run worked, and backups that are
 // stale or don't reach the offsite image. Data: GET /jobs.json, written by `basecamp jobs`
@@ -27,23 +28,7 @@ const toneColor = (tone) => (tone === "neutral" ? "var(--text-weak)" : `var(--te
 
 /** Loads /jobs.json; App uses it for the sidebar badge and passes it to <JobsView>. */
 export function useJobs() {
-  const [state, setState] = useState({ data: null, error: null, loading: true });
-  const load = useCallback(() => {
-    setState((s) => ({ ...s, loading: true }));
-    return fetch("/jobs.json", { cache: "no-store" })
-      .then((r) => {
-        if (!r.ok) throw new Error(r.status === 404 ? "No jobs report yet" : `HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((data) => setState({ data, error: null, loading: false }))
-      .catch((err) => setState((s) => ({ ...s, error: err.message, loading: false })));
-  }, []);
-  useEffect(() => {
-    load();
-    const id = setInterval(load, 60_000);
-    return () => clearInterval(id);
-  }, [load]);
-  return { ...state, reload: load };
+  return useReport("/jobs.json", { every: 60_000, missing: "No jobs report yet" });
 }
 
 function jobNeedsReview(job) {

@@ -1,9 +1,10 @@
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarClock, GitPullRequest, Hourglass, Info, RefreshCw, TriangleAlert } from "lucide-react";
 import { Alert, Badge, ICON, Modal } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { Markdown } from "./markdown";
+import { useReport } from "./useReport";
 
 // Board page: every project grouped by whose move is next. The notes files are the only copy;
 // this page reads them live (GET /api/board) and never writes to them.
@@ -16,21 +17,11 @@ export const GROUPS = [
 ];
 
 export function useBoard() {
-  const [state, setState] = useState({ data: null, error: null, loading: true });
+  const report = useReport("/api/board", { auto: false }); // App reads it when the page opens
   // Kept here, above the page, so coming back to the Board finds it as it was left
   const [group, setGroup] = useState("waiting");
   const [showAll, setShowAll] = useState(false);
-  const load = useCallback(() => {
-    setState((s) => ({ ...s, loading: true }));
-    return fetch("/api/board", { cache: "no-store" })
-      .then((r) => {
-        if (!r.ok) throw new Error(`basecamp API answered ${r.status}`);
-        return r.json();
-      })
-      .then((data) => setState({ data, error: null, loading: false }))
-      .catch((err) => setState((s) => ({ ...s, error: err.message, loading: false })));
-  }, []);
-  return { ...state, reload: load, group, setGroup, showAll, setShowAll };
+  return { ...report, group, setGroup, showAll, setShowAll };
 }
 
 /** "2026-12-21" as "Dec 21", with the year once it isn't this one. */

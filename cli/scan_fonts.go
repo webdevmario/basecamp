@@ -66,7 +66,7 @@ func scanFonts() Category {
 		if strings.HasPrefix(cask, "font-") {
 			fontName := strings.TrimPrefix(cask, "font-")
 			fontName = strings.ReplaceAll(fontName, "-", " ")
-			fontName = strings.Title(fontName)
+			fontName = titleWords(fontName)
 			brewFontSet[fontName] = true
 		}
 	}

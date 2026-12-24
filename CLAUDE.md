@@ -57,7 +57,16 @@ Mac (paths, hostnames, keys, dotfile contents).
   them to `~/.basecamp/app` (so removing a worktree never breaks the service) and reloads both jobs.
   `--remove` uninstalls and keeps `~/.basecamp`.
 - Dev: `cd cli && go build -o basecamp . && ./basecamp scan --pretty`; `cd web && npm run dev`.
-- Checks: `cd cli && go vet ./... && go test ./...`; `cd web && npm test && npm run build`.
+- Checks: `cd web && npm run validate && npm run build` (web and Go, see Code standards).
+
+## Code standards
+
+Rules: `~/Documents/claude/projects/code-standards/core.md`. `cd web && npm run validate` runs lint (Oxlint, shared rules),
+formatting (Prettier, 110 characters) and tests for the web app, then `gofmt`, `go vet`, staticcheck and the tests for the CLI.
+It passes before every commit, and GitHub runs it plus both builds on every PR. `npm run format` and `gofmt -w` fix formatting.
+
+A page that shows a report loads it with `useReport` (`web/src/useReport.js`): a failed check keeps the last good report on
+screen and says so. Notes that don't load say so too, and what's written meanwhile is added on the next load (`withLocalNotes`).
 
 ## Gotchas
 
@@ -140,7 +149,10 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   <steps>`. The 2026-12-11 walkthrough covers every screen; only the Configs checkbox (26px, inside a
   48px label) is flagged, by design.
 
-## Open work (as of 2026-12-23)
+## Open work (as of 2026-12-24)
+
+- **Code standards** (2026-12-24, branch `claude/standards`): formatting, lint, GitHub checks and the failure fixes above, in one
+  PR. Dependency upgrades come later. Still lint warnings: five big page components, and a few React refactoring hints.
 
 000000. **Board page** (2026-12-23, branch `claude/board-page`): projects by whose move is next, read from
         Mario's notes hub. The hub's board has Move and Do next columns for it, and
