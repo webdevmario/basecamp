@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
 // Notes used to live only in this browser's localStorage. They now live on the server
 // (~/.basecamp/notes.json via /api/notes) so every device sees the same ones;
@@ -6,13 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 //
 // Each save sends only the note that changed (PATCH), and the server merges it in, so two
 // devices editing different notes never overwrite each other.
-const STORAGE_KEY = 'basecamp-user-notes';
+const STORAGE_KEY = "basecamp-user-notes";
 
 // Keeps only string values, so old or corrupt data can't crash the page.
 export function cleanNotes(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const out = {};
-  for (const [k, v] of Object.entries(raw)) if (typeof v === 'string' && v.trim()) out[k] = v;
+  for (const [k, v] of Object.entries(raw)) if (typeof v === "string" && v.trim()) out[k] = v;
   return out;
 }
 
@@ -28,7 +28,7 @@ export function applyNoteChanges(notes, changes) {
 
 function loadLocal() {
   try {
-    return cleanNotes(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
+    return cleanNotes(JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"));
   } catch {
     return {};
   }
@@ -43,11 +43,13 @@ function saveLocal(notes) {
 }
 
 function patchServer(changes) {
-  return fetch('/api/notes', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+  return fetch("/api/notes", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(changes),
-  }).then(r => { if (!r.ok) throw new Error(`notes not saved (${r.status})`); });
+  }).then((r) => {
+    if (!r.ok) throw new Error(`notes not saved (${r.status})`);
+  });
 }
 
 // useNotes returns [notes, saveNote, error]. saveNote(categoryId, itemName, text) saves one
@@ -66,38 +68,41 @@ export function useNotes() {
       early.current = {};
       setNotes(applyNoteChanges(base, pending));
       if (Object.keys(pending).length) {
-        if (m === 'server') patchServer(pending).catch(e => setError(e.message));
+        if (m === "server") patchServer(pending).catch((e) => setError(e.message));
         else saveLocal(applyNoteChanges(base, pending));
       }
     };
-    fetch('/api/notes', { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(raw => {
+    fetch("/api/notes", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((raw) => {
         const server = cleanNotes(raw);
         // One-time move of this browser's old notes up to the server. If that fails, the
         // server notes still show and the old ones stay in this browser for next time.
         const moving = Object.fromEntries(Object.entries(local).filter(([k]) => !(k in server)));
         if (Object.keys(moving).length) {
-          patchServer(moving).then(() => localStorage.removeItem(STORAGE_KEY), () => {});
+          patchServer(moving).then(
+            () => localStorage.removeItem(STORAGE_KEY),
+            () => {},
+          );
         } else {
           localStorage.removeItem(STORAGE_KEY);
         }
-        finish('server', { ...server, ...moving });
+        finish("server", { ...server, ...moving });
       })
-      .catch(() => finish('local', local));
+      .catch(() => finish("local", local));
   }, []);
 
   const saveNote = (categoryId, itemName, text) => {
     const change = { [noteKey(categoryId, itemName)]: text };
-    setNotes(n => {
+    setNotes((n) => {
       const next = applyNoteChanges(n, change);
-      if (mode.current === 'local') saveLocal(next);
+      if (mode.current === "local") saveLocal(next);
       return next;
     });
     if (mode.current === null) Object.assign(early.current, change);
-    else if (mode.current === 'server') {
+    else if (mode.current === "server") {
       setError(null);
-      patchServer(change).catch(e => setError(e.message));
+      patchServer(change).catch((e) => setError(e.message));
     }
   };
 
@@ -110,5 +115,5 @@ export function noteKey(categoryId, itemName) {
 }
 
 export function getNote(notes, categoryId, itemName) {
-  return notes[noteKey(categoryId, itemName)] || '';
+  return notes[noteKey(categoryId, itemName)] || "";
 }

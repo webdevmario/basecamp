@@ -1,19 +1,55 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
-  ArrowUp, Check, CircleCheck, CircleDashed, CircleX, Clock, Code, Copy, Download, Search,
-  FolderGit2, GitBranch, Sparkles, SquareKanban, Info, KeyRound, Layers, Monitor, Package, Play, ScrollText, Server,
-  LayoutDashboard, Terminal, TriangleAlert, Type, X,
-} from 'lucide-react';
+  ArrowUp,
+  Check,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Clock,
+  Code,
+  Copy,
+  Download,
+  Search,
+  FolderGit2,
+  GitBranch,
+  Sparkles,
+  SquareKanban,
+  Info,
+  KeyRound,
+  Layers,
+  Monitor,
+  Package,
+  Play,
+  ScrollText,
+  Server,
+  LayoutDashboard,
+  Terminal,
+  TriangleAlert,
+  Type,
+  X,
+} from "lucide-react";
 
 // Outline icons (Lucide), per the practical style. Sized in rem so they grow with the text.
-export const ICON = { size: '1.25rem', strokeWidth: 2, 'aria-hidden': true };
-export const ICON_SM = { size: '1rem', strokeWidth: 2, 'aria-hidden': true };
+export const ICON = { size: "1.25rem", strokeWidth: 2, "aria-hidden": true };
+export const ICON_SM = { size: "1rem", strokeWidth: 2, "aria-hidden": true };
 
 // Category icons come from the page, not from scan.json (whose emoji the style doesn't use).
 const CATEGORY_ICONS = {
-  dotfiles: Terminal, vscode: Code, versions: Layers, globals: Package, fonts: Type,
-  macos: Monitor, security: KeyRound, services: Server, jobs: Clock, configs: FolderGit2, playbook: ScrollText,
-  overview: LayoutDashboard, board: SquareKanban, projects: GitBranch, claude: Sparkles,
+  dotfiles: Terminal,
+  vscode: Code,
+  versions: Layers,
+  globals: Package,
+  fonts: Type,
+  macos: Monitor,
+  security: KeyRound,
+  services: Server,
+  jobs: Clock,
+  configs: FolderGit2,
+  playbook: ScrollText,
+  overview: LayoutDashboard,
+  board: SquareKanban,
+  projects: GitBranch,
+  claude: Sparkles,
 };
 export function CategoryIcon({ id, ...props }) {
   const Icon = CATEGORY_ICONS[id] || CircleDashed;
@@ -22,38 +58,49 @@ export function CategoryIcon({ id, ...props }) {
 
 // Tone: success, warning, error, information or neutral. Every status gets an icon too, so
 // nothing depends on colour alone.
-export const TONE_ICON = { success: CircleCheck, warning: TriangleAlert, error: CircleX, information: Info, neutral: CircleDashed };
+export const TONE_ICON = {
+  success: CircleCheck,
+  warning: TriangleAlert,
+  error: CircleX,
+  information: Info,
+  neutral: CircleDashed,
+};
 
-export function Badge({ tone = 'neutral', icon, children, title }) {
+export function Badge({ tone = "neutral", icon, children, title }) {
   const Icon = icon === undefined ? TONE_ICON[tone] : icon;
   return (
     <span className={`badge tone-${tone}`} title={title}>
-      {Icon && <Icon {...ICON_SM} />}{children}
+      {Icon && <Icon {...ICON_SM} />}
+      {children}
     </span>
   );
 }
 
 const STATUS_CONFIG = {
-  active:  { tone: 'success', label: 'OK', icon: Check },
-  current: { tone: 'success', label: 'OK', icon: Check },
-  running: { tone: 'success', label: 'Running', icon: Play },
-  scheduled: { tone: 'neutral', label: 'Scheduled', icon: Clock },
-  loaded: { tone: 'neutral', label: 'Loaded' },
-  stopped: { tone: 'neutral', label: 'Stopped' },
-  configured: { tone: 'neutral', label: 'At login' },
-  unloaded: { tone: 'neutral', label: 'Not loaded' },
-  failed: { tone: 'error', label: 'Failed' },
-  outdated:{ tone: 'warning', label: 'Update', icon: ArrowUp },
-  stale:   { tone: 'error', label: 'Review', icon: TriangleAlert },
+  active: { tone: "success", label: "OK", icon: Check },
+  current: { tone: "success", label: "OK", icon: Check },
+  running: { tone: "success", label: "Running", icon: Play },
+  scheduled: { tone: "neutral", label: "Scheduled", icon: Clock },
+  loaded: { tone: "neutral", label: "Loaded" },
+  stopped: { tone: "neutral", label: "Stopped" },
+  configured: { tone: "neutral", label: "At login" },
+  unloaded: { tone: "neutral", label: "Not loaded" },
+  failed: { tone: "error", label: "Failed" },
+  outdated: { tone: "warning", label: "Update", icon: ArrowUp },
+  stale: { tone: "error", label: "Review", icon: TriangleAlert },
 };
 
 export function StatusBadge({ status }) {
-  const cfg = STATUS_CONFIG[status] || { tone: 'warning', label: 'Unknown' };
-  return <Badge tone={cfg.tone} icon={cfg.icon}>{cfg.label}</Badge>;
+  const cfg = STATUS_CONFIG[status] || { tone: "warning", label: "Unknown" };
+  return (
+    <Badge tone={cfg.tone} icon={cfg.icon}>
+      {cfg.label}
+    </Badge>
+  );
 }
 
 export function scoreTone(score) {
-  return score >= 90 ? 'success' : score >= 70 ? 'warning' : 'error';
+  return score >= 90 ? "success" : score >= 70 ? "warning" : "error";
 }
 
 export function ScoreRing({ score, size = 52, label }) {
@@ -65,15 +112,52 @@ export function ScoreRing({ score, size = 52, label }) {
   // The number is HTML text on top, never under 14px.
   const px = size * 1.25;
   return (
-    <span role="img" aria-label={label || `Health ${score} out of 100`}
-      style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: `${px / 16}rem`, height: `${px / 16}rem` }}>
-      <svg viewBox={`0 0 ${size} ${size}`} width="100%" height="100%" aria-hidden="true" style={{ position: 'absolute', inset: 0, transform: 'rotate(-90deg)' }}>
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--stroke-weak)" strokeWidth={4.5} />
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={col} strokeWidth={4.5}
-          strokeDasharray={c} strokeDashoffset={off} strokeLinecap="round"
-          style={{ transition: 'stroke-dashoffset 0.5s ease-out' }} />
+    <span
+      role="img"
+      aria-label={label || `Health ${score} out of 100`}
+      style={{
+        position: "relative",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
+        width: `${px / 16}rem`,
+        height: `${px / 16}rem`,
+      }}
+    >
+      <svg
+        viewBox={`0 0 ${size} ${size}`}
+        width="100%"
+        height="100%"
+        aria-hidden="true"
+        style={{ position: "absolute", inset: 0, transform: "rotate(-90deg)" }}
+      >
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--stroke-weak)" strokeWidth={4.5} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={col}
+          strokeWidth={4.5}
+          strokeDasharray={c}
+          strokeDashoffset={off}
+          strokeLinecap="round"
+          style={{ transition: "stroke-dashoffset 0.5s ease-out" }}
+        />
       </svg>
-      <span aria-hidden="true" style={{ position: 'relative', color: col, fontWeight: 600, lineHeight: 1, fontSize: `${Math.max(px * 0.27, 14) / 16}rem` }}>{score}</span>
+      <span
+        aria-hidden="true"
+        style={{
+          position: "relative",
+          color: col,
+          fontWeight: 600,
+          lineHeight: 1,
+          fontSize: `${Math.max(px * 0.27, 14) / 16}rem`,
+        }}
+      >
+        {score}
+      </span>
     </span>
   );
 }
@@ -83,13 +167,31 @@ export function SearchField({ label, value, onChange }) {
   const input = useRef(null);
   return (
     <div className="search-field">
-      <label className="label" htmlFor={id}>{label}</label>
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
       <div className="search-box">
         <Search {...ICON} />
-        <input id={id} ref={input} className="input" type="search" value={value}
-          onChange={e => onChange(e.target.value)} />
-        {value && <button className="icon-btn interactive" aria-label="Clear search"
-          onClick={() => { onChange(''); input.current.focus(); }}><X {...ICON} /></button>}
+        <input
+          id={id}
+          ref={input}
+          className="input"
+          type="search"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {value && (
+          <button
+            className="icon-btn interactive"
+            aria-label="Clear search"
+            onClick={() => {
+              onChange("");
+              input.current.focus();
+            }}
+          >
+            <X {...ICON} />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -101,41 +203,71 @@ export function useEscape(onEscape, active = true) {
   cb.current = onEscape;
   useEffect(() => {
     if (!active) return;
-    const onKey = e => { if (e.key === 'Escape' && !e.isComposing) cb.current(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const onKey = (e) => {
+      if (e.key === "Escape" && !e.isComposing) cb.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [active]);
 }
 
 // A dialog: closes on Escape, the scrim or the X; keeps Tab inside; puts focus back on the
 // control that opened it. `side` makes it a full-height panel on the right (a bottom sheet on phones).
-export function Modal({ title, subtitle, onClose, width = '36rem', side, initialFocus, children }) {
+export function Modal({ title, subtitle, onClose, width = "36rem", side, initialFocus, children }) {
   const titleId = useId();
   const box = useRef(null);
   useEscape(onClose);
   useEffect(() => {
     const opener = document.activeElement;
     const t = setTimeout(() => (initialFocus?.current || box.current)?.focus(), 30);
-    return () => { clearTimeout(t); opener?.focus?.(); };
+    return () => {
+      clearTimeout(t);
+      opener?.focus?.();
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const trap = e => {
-    if (e.key !== 'Tab') return;
-    const f = box.current.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  const trap = (e) => {
+    if (e.key !== "Tab") return;
+    const f = box.current.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
     if (!f.length) return;
-    const first = f[0], last = f[f.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    const first = f[0],
+      last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   };
   return (
-    <div className={`modal-scrim${side ? ' side' : ''}`} onClick={onClose}>
-      <div className="modal" ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        onKeyDown={trap} onClick={e => e.stopPropagation()} style={{ width }}>
+    <div className={`modal-scrim${side ? " side" : ""}`} onClick={onClose}>
+      <div
+        className="modal"
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={trap}
+        onClick={(e) => e.stopPropagation()}
+        style={{ width }}
+      >
         <div className="modal-head">
           <div style={{ minWidth: 0 }}>
-            <h2 id={titleId} className="modal-title mono">{title}</h2>
-            {subtitle && <div className="weak tiny" style={{ marginTop: '0.25rem' }}>{subtitle}</div>}
+            <h2 id={titleId} className="modal-title mono">
+              {title}
+            </h2>
+            {subtitle && (
+              <div className="weak tiny" style={{ marginTop: "0.25rem" }}>
+                {subtitle}
+              </div>
+            )}
           </div>
-          <button className="icon-btn interactive modal-close" onClick={onClose} aria-label="Close"><X {...ICON} /></button>
+          <button className="icon-btn interactive modal-close" onClick={onClose} aria-label="Close">
+            <X {...ICON} />
+          </button>
         </div>
         {children}
       </div>
@@ -147,13 +279,16 @@ export function Modal({ title, subtitle, onClose, width = '36rem', side, initial
 // activate it, and it can be tabbed to.
 export function clickable(onActivate, expanded) {
   return {
-    role: 'button',
+    role: "button",
     tabIndex: 0,
-    'aria-expanded': expanded,
+    "aria-expanded": expanded,
     onClick: onActivate,
-    onKeyDown: e => {
+    onKeyDown: (e) => {
       if (e.target !== e.currentTarget) return;
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onActivate(); }
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onActivate();
+      }
     },
   };
 }
@@ -163,12 +298,12 @@ export function clickable(onActivate, expanded) {
 export function copyText(text) {
   return new Promise((resolve, reject) => {
     const fallback = () => {
-      const ta = Object.assign(document.createElement('textarea'), { value: text });
+      const ta = Object.assign(document.createElement("textarea"), { value: text });
       document.body.appendChild(ta);
       ta.select();
-      const ok = document.execCommand('copy');
+      const ok = document.execCommand("copy");
       ta.remove();
-      ok ? resolve() : reject(new Error('copy failed'));
+      ok ? resolve() : reject(new Error("copy failed"));
     };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(resolve, fallback);
     else fallback();
@@ -176,45 +311,53 @@ export function copyText(text) {
 }
 
 /** A button that copies text and says "Copied" for a moment. It reserves its width so nothing shifts. */
-export function CopyButton({ text, label = 'Copy', minWidth = '10.5rem', className = 'btn interactive' }) {
+export function CopyButton({ text, label = "Copy", minWidth = "10.5rem", className = "btn interactive" }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const copy = () => copyText(text).then(() => {
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 1500);
-  }, () => {});
+  const copy = () =>
+    copyText(text).then(
+      () => {
+        setCopied(true);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setCopied(false), 1500);
+      },
+      () => {},
+    );
   return (
     <button className={className} onClick={copy} style={{ minWidth }}>
-      {copied ? <Check {...ICON} /> : <Copy {...ICON} />}{copied ? 'Copied' : label}
+      {copied ? <Check {...ICON} /> : <Copy {...ICON} />}
+      {copied ? "Copied" : label}
     </button>
   );
 }
 
 export function PlaybookActions({ script, hostname }) {
   const download = () => {
-    const url = URL.createObjectURL(new Blob([script], { type: 'text/x-shellscript' }));
-    const a = Object.assign(document.createElement('a'), {
+    const url = URL.createObjectURL(new Blob([script], { type: "text/x-shellscript" }));
+    const a = Object.assign(document.createElement("a"), {
       href: url,
-      download: `basecamp-playbook-${(hostname || 'mac').toLowerCase()}.sh`,
+      download: `basecamp-playbook-${(hostname || "mac").toLowerCase()}.sh`,
     });
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000); // Safari cancels the download if it's revoked at once
   };
   return (
-    <div className="button-row" style={{ marginBottom: '1.5rem' }}>
+    <div className="button-row" style={{ marginBottom: "1.5rem" }}>
       <CopyButton text={script} label="Copy script" />
-      <button className="btn interactive" onClick={download}><Download {...ICON} />Download script</button>
+      <button className="btn interactive" onClick={download}>
+        <Download {...ICON} />
+        Download script
+      </button>
     </div>
   );
 }
 
 // Inline message (core.md 2.4): tone icon, tinted box, text that says what to do.
-export function Alert({ tone = 'information', children }) {
+export function Alert({ tone = "information", children }) {
   const Icon = TONE_ICON[tone];
   return (
-    <div className={`alert alert-${tone}`} role={tone === 'error' ? 'alert' : undefined}>
+    <div className={`alert alert-${tone}`} role={tone === "error" ? "alert" : undefined}>
       <Icon {...ICON} color={`var(--text-${tone})`} />
       <div style={{ minWidth: 0 }}>{children}</div>
     </div>

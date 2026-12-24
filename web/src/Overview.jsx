@@ -1,21 +1,24 @@
-import React from 'react';
-import { ChevronRight } from 'lucide-react';
-import { Badge, CategoryIcon, ICON } from './components';
-import { timeAgo } from './ConfigsView';
-import { jobsCount, jobsStale } from './JobsView';
-import { projectsCount } from './ProjectsView';
+import React from "react";
+import { ChevronRight } from "lucide-react";
+import { Badge, CategoryIcon, ICON } from "./components";
+import { timeAgo } from "./ConfigsView";
+import { jobsCount, jobsStale } from "./JobsView";
+import { projectsCount } from "./ProjectsView";
 
 function Report({ id, title, source, metric, status, go }) {
   const { data, error } = source;
   let message = status;
-  if (error) message = { tone: 'error', text: 'Check failed' };
-  else if (!data) message = { tone: 'neutral', text: 'Checking…' };
-  else if (data.errors?.length) message = { tone: 'warning', text: 'Incomplete check' };
+  if (error) message = { tone: "error", text: "Check failed" };
+  else if (!data) message = { tone: "neutral", text: "Checking…" };
+  else if (data.errors?.length) message = { tone: "warning", text: "Incomplete check" };
   return (
     <button className="card report interactive" onClick={() => go(id)}>
-      <span className="report-title"><CategoryIcon id={id} />{title}</span>
+      <span className="report-title">
+        <CategoryIcon id={id} />
+        {title}
+      </span>
       <ChevronRight {...ICON} className="report-arrow" />
-      <span className="report-value">{!data ? ' ' : metric}</span>
+      <span className="report-value">{!data ? " " : metric}</span>
       <Badge tone={message.tone}>{message.text}</Badge>
     </button>
   );
@@ -26,39 +29,90 @@ export default function Overview({ meta, jobs, projects, claude, go }) {
   const flagged = jobsCount(jobs);
   const local = projectsCount(projects)?.n || 0;
   const folders = projects.data?.projects || [];
-  const tidy = folders.filter(p => p.status === 'tidy').length;
+  const tidy = folders.filter((p) => p.status === "tidy").length;
   const backup = claude.data?.backup;
   const machine = [meta.hostname, meta.os, meta.chip, meta.memory].filter(Boolean);
-  const jobStatus = jobsStale(jobs.data) ? { tone: 'warning', text: 'Report out of date' }
-    : flagged ? { tone: flagged.tone, text: flagged.n + ' to review' }
-    : !jobsTotal ? { tone: 'neutral', text: 'No jobs found' }
-    : { tone: 'success', text: 'No alerts' };
-  const projectStatus = local ? { tone: 'warning', text: local + ' to review' }
-    : tidy ? { tone: 'information', text: tidy + ' to tidy up' }
-    : !folders.length ? { tone: 'neutral', text: 'No folders found' }
-    : { tone: 'success', text: 'Nothing to review' };
-  const backupStatus = !backup?.repoReady ? { tone: 'warning', text: 'Not set up' }
-    : backup.blocked ? { tone: 'error', text: backup.blocked + ' blocked' }
-    : backup.pending ? { tone: 'information', text: backup.pending + ' pending' }
-    : !backup.total ? { tone: 'neutral', text: 'No files' }
-    : { tone: 'success', text: 'Up to date' };
+  const jobStatus = jobsStale(jobs.data)
+    ? { tone: "warning", text: "Report out of date" }
+    : flagged
+      ? { tone: flagged.tone, text: flagged.n + " to review" }
+      : !jobsTotal
+        ? { tone: "neutral", text: "No jobs found" }
+        : { tone: "success", text: "No alerts" };
+  const projectStatus = local
+    ? { tone: "warning", text: local + " to review" }
+    : tidy
+      ? { tone: "information", text: tidy + " to tidy up" }
+      : !folders.length
+        ? { tone: "neutral", text: "No folders found" }
+        : { tone: "success", text: "Nothing to review" };
+  const backupStatus = !backup?.repoReady
+    ? { tone: "warning", text: "Not set up" }
+    : backup.blocked
+      ? { tone: "error", text: backup.blocked + " blocked" }
+      : backup.pending
+        ? { tone: "information", text: backup.pending + " pending" }
+        : !backup.total
+          ? { tone: "neutral", text: "No files" }
+          : { tone: "success", text: "Up to date" };
 
   return (
     <>
       <div className="page-head wrap">
         <div>
           <h1 className="page-title">Overview</h1>
-          <p className="page-sub machine-info">{machine.map((part, i) => <span key={i}>{part}</span>)}</p>
+          <p className="page-sub machine-info">
+            {machine.map((part, i) => (
+              <span key={i}>{part}</span>
+            ))}
+          </p>
         </div>
         <span className="weak tiny">Inventory scanned {timeAgo(meta.lastScan)}</span>
       </div>
       <section className="reports" aria-label="Latest checks">
-        <Report id="jobs" title="Jobs" source={jobs} go={go} status={jobStatus}
-          metric={<><strong>{jobsTotal}</strong> monitored</>} />
-        <Report id="projects" title="Projects" source={projects} go={go} status={projectStatus}
-          metric={<><strong>{folders.length}</strong> checked</>} />
-        <Report id="claude" title="Claude backup" source={claude} go={go} status={backupStatus}
-          metric={backup?.repoReady ? <><strong>{backup.saved}/{backup.total}</strong> files saved</> : 'Backup setup'} />
+        <Report
+          id="jobs"
+          title="Jobs"
+          source={jobs}
+          go={go}
+          status={jobStatus}
+          metric={
+            <>
+              <strong>{jobsTotal}</strong> monitored
+            </>
+          }
+        />
+        <Report
+          id="projects"
+          title="Projects"
+          source={projects}
+          go={go}
+          status={projectStatus}
+          metric={
+            <>
+              <strong>{folders.length}</strong> checked
+            </>
+          }
+        />
+        <Report
+          id="claude"
+          title="Claude backup"
+          source={claude}
+          go={go}
+          status={backupStatus}
+          metric={
+            backup?.repoReady ? (
+              <>
+                <strong>
+                  {backup.saved}/{backup.total}
+                </strong>{" "}
+                files saved
+              </>
+            ) : (
+              "Backup setup"
+            )
+          }
+        />
       </section>
     </>
   );

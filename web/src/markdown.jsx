@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 
 // Just enough markdown for the notes the Board page shows: paragraphs, nested bullets, **bold**,
 // `code` and links. Web links open; links to local files show as plain text. Everything becomes
@@ -14,7 +14,12 @@ export function inline(text) {
     const key = m.index;
     if (m[1] !== undefined) out.push(<code key={key}>{m[1]}</code>);
     else if (m[2] !== undefined) out.push(<strong key={key}>{inline(m[2])}</strong>);
-    else if (/^https?:\/\//.test(m[4])) out.push(<a key={key} className="tap-link" href={m[4]} target="_blank" rel="noreferrer">{inline(m[3])}</a>);
+    else if (/^https?:\/\//.test(m[4]))
+      out.push(
+        <a key={key} className="tap-link" href={m[4]} target="_blank" rel="noreferrer">
+          {inline(m[3])}
+        </a>,
+      );
     else out.push(...inline(m[3]).map((n, i) => <React.Fragment key={`${key}-${i}`}>{n}</React.Fragment>));
     at = m.index + m[0].length;
   }
@@ -26,7 +31,7 @@ export function inline(text) {
 export function blocks(md) {
   const out = [];
   let last = null; // the paragraph or bullet a wrapped line continues
-  for (const line of (md || '').split('\n')) {
+  for (const line of (md || "").split("\n")) {
     const bullet = /^(\s*)(?:[-*]|\d+\.)\s+(.*)$/.exec(line);
     if (bullet) {
       const list = out.at(-1)?.ul ? out.at(-1) : (out.push({ ul: [] }), out.at(-1));
@@ -46,16 +51,24 @@ export function blocks(md) {
 }
 
 export function Markdown({ text }) {
-  return blocks(text).map((b, i) => b.p
-    ? <p key={i}>{inline(b.p.text)}</p>
-    : (
+  return blocks(text).map((b, i) =>
+    b.p ? (
+      <p key={i}>{inline(b.p.text)}</p>
+    ) : (
       <ul key={i}>
         {b.ul.map((li, j) => (
           <li key={j}>
             {inline(li.text)}
-            {li.children.length > 0 && <ul>{li.children.map((c, k) => <li key={k}>{inline(c.text)}</li>)}</ul>}
+            {li.children.length > 0 && (
+              <ul>
+                {li.children.map((c, k) => (
+                  <li key={k}>{inline(c.text)}</li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>
-    ));
+    ),
+  );
 }
