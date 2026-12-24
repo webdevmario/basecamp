@@ -153,7 +153,7 @@ func TestSaveNeedsRepo(t *testing.T) {
 func TestSaveAndPush(t *testing.T) {
 	env := testEnv(t, simpleManifest)
 	remote := filepath.Join(t.TempDir(), "remote.git")
-	if out, err := exec.Command("git", "init", "-q", "--bare", remote).CombinedOutput(); err != nil {
+	if out, err := exec.Command("git", "init", "-q", "--bare", "-b", "main", remote).CombinedOutput(); err != nil {
 		t.Fatal(string(out))
 	}
 	if err := initRepo(env, remote); err != nil { // existing repo: adds the remote
