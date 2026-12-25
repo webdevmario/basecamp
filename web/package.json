@@ -26,5 +26,8 @@
     "oxlint-tsgolint": "^7.1.2000",
     "prettier": "^3.10.3",
     "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "fsevents": false
   }
 }
