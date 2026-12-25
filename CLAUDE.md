@@ -152,7 +152,7 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 ## Open work (as of 2026-12-24)
 
 - **Code standards** (2026-12-24, branch `claude/standards`): formatting, lint, GitHub checks and the failure fixes above, in one
-  PR. Dependency upgrades come later. Still lint warnings: five big page components, and a few React refactoring hints.
+  PR. Dependencies are up to date (2026-12-24). Still lint warnings: five big page components, and a few React refactoring hints.
 
 000000. **Board page** (2026-12-23, branch `claude/board-page`): projects by whose move is next, read from
         Mario's notes hub. The hub's board has Move and Do next columns for it, and
