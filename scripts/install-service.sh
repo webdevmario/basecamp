@@ -113,6 +113,6 @@ plist "$JOBS_LABEL" "\"$APP/basecamp\" jobs -launchd -o \"$DATA/jobs.json\"" \
 start "$SCAN_LABEL"
 start "$JOBS_LABEL"
 start "$SERVE_LABEL"
-echo "Installed $SERVE_LABEL on port $PORT: http://$(hostname -s | tr '[:upper:]' '[:lower:]').taila545c3.ts.net:$PORT"
+echo "Installed $SERVE_LABEL on port $PORT: http://localhost:$PORT"
 echo "Installed $SCAN_LABEL: scans every $((SCAN_EVERY / 60)) min into $DATA/scan.json (logs in $LOGS)"
 echo "Installed $JOBS_LABEL: checks jobs every $((JOBS_EVERY / 60)) min into $DATA/jobs.json"

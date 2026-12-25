@@ -39,7 +39,7 @@ Mac (paths, hostnames, keys, dotfile contents).
 
 ## Running
 
-- Live: http://shady-mac-mini.taila545c3.ts.net:3050 (Springboard tile "basecamp").
+- Live on port 3050 (the full address is on the Springboard tile "basecamp").
 - launchd `com.basecamp`: `basecamp serve` on :3050, KeepAlive. Serves `~/.basecamp/app/web`,
   `GET /scan.json` from `~/.basecamp/scan.json`, `POST /api/scan` (rescan now; needs the
   `X-Basecamp` header, like the dotfiles save), `GET /api/health`.
