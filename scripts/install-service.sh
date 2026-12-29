@@ -60,12 +60,32 @@ fi
 # Build everything next to the live copy first, so a failed build or signature leaves basecamp running.
 source "$HOME/.nvm/nvm.sh" >/dev/null
 mkdir -p "$APP" "$LOGS"
-(cd "$ROOT/cli" && go build -o "$APP/basecamp.new" .)
+# The CLI goes in a small app bundle, so System Settings shows basecamp's name and icon in its permission lists.
+NEW="$APP/new/basecamp.app"
+rm -rf "$APP/new"
+mkdir -p "$NEW/Contents/MacOS" "$NEW/Contents/Resources"
+(cd "$ROOT/cli" && go build -o "$NEW/Contents/MacOS/basecamp" .)
+cp "$ROOT/scripts/AppIcon.icns" "$NEW/Contents/Resources/"   # web/public/favicon.svg with a margin
+cat >"$NEW/Contents/Info.plist" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>$SERVE_LABEL</string>
+  <key>CFBundleName</key><string>basecamp</string>
+  <key>CFBundleDisplayName</key><string>basecamp</string>
+  <key>CFBundleExecutable</key><string>basecamp</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSUIElement</key><true/>
+</dict></plist>
+PL
 # macOS ties its privacy answers (Documents, Local Network) to the signature. Go's own signature is new
 # with every build, so macOS asks again after each install; a certificate and a fixed name stay the same.
 if [[ -s "$SIGN_AS" ]]; then
-  codesign --force --timestamp=none --identifier "$SERVE_LABEL" --sign "$(<"$SIGN_AS")" "$APP/basecamp.new"
+  codesign --force --timestamp=none --sign "$(<"$SIGN_AS")" "$NEW"
 else
+  codesign --force --sign - "$NEW"
   echo "Not signed with a certificate (no $SIGN_AS), so macOS may ask for folder access again."
 fi
 (cd "$ROOT/web" && npm ci --no-audit --no-fund --silent && npm run build --silent)
@@ -75,7 +95,11 @@ rm -f "$APP/web.new/scan.json"   # scans are served from $DATA, never from the b
 
 # Swap it in
 stop_all
-mv "$APP/basecamp.new" "$APP/basecamp"
+rm -rf "$APP/basecamp.app"
+mv "$NEW" "$APP/basecamp.app"
+rmdir "$APP/new"
+ln -sfn basecamp.app/Contents/MacOS/basecamp "$APP/basecamp"   # the jobs, and anything else, start it by this path
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP/basecamp.app"
 rm -rf "$APP/web" && mv "$APP/web.new" "$APP/web"
 
 # launchd starts jobs with a bare PATH; give the scanner the same tools a login shell has.
@@ -93,7 +117,7 @@ launcher() { # label -> path of its launcher (plain /bin/bash if the name is tak
   echo "$link"
 }
 
-plist() { # label, command, extra keys
+plist() { # label, command, extra keys, shell code to run first
   cat >"$AGENTS/$1.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -103,7 +127,7 @@ plist() { # label, command, extra keys
   <key>ProgramArguments</key>
   <array>
     <string>$(launcher "$1")</string><string>-c</string>
-    <string>${PRELUDE}exec $2</string>
+    <string>${PRELUDE}${4:-}exec $2</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
@@ -123,8 +147,11 @@ plist "$SERVE_LABEL" "\"$APP/basecamp\" serve -addr :$PORT -web \"$APP/web\" -da
   "  <key>KeepAlive</key><true/>"
 plist "$SCAN_LABEL" "\"$APP/basecamp\" scan -o \"$DATA/scan.json\"" \
   "  <key>StartInterval</key><integer>$SCAN_EVERY</integer>"
-plist "$JOBS_LABEL" "\"$APP/basecamp\" jobs -launchd -o \"$DATA/jobs.json\"" \
-  "  <key>StartInterval</key><integer>$JOBS_EVERY</integer>"
+# macOS shows the list of devices to its own arp, not to basecamp, so this job's shell passes it in. It has to
+# be read before the exec: after it, macOS counts arp as started by basecamp and shows it nothing.
+plist "$JOBS_LABEL" "\"$APP/basecamp\" jobs -launchd -neighbors -o \"$DATA/jobs.json\" &lt;&lt;&lt;\"\$neighbors\"" \
+  "  <key>StartInterval</key><integer>$JOBS_EVERY</integer>" \
+  "neighbors=\$(\"$APP/basecamp\" wake; /usr/sbin/arp -an); "
 
 start "$SCAN_LABEL"
 start "$JOBS_LABEL"

@@ -17,7 +17,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches). Board:
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
-  Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (the Mac's own neighbor list), `devices_makers.go` (the public list of makers),
+  Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public list of makers),
   `devices_http.go` (`/api/devices`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
@@ -32,7 +32,9 @@ Mac (paths, hostnames, keys, dotfile contents).
   settings, generated as `defaults write` scripts (`macos/defaults.sh`, `apps/<app>.sh`) by
   reading `defaults export` with a small XML plist reader.
 - `docs/jobs.md`: how job status is decided, the status file convention, `jobs-config.json`.
-- `scripts/install-service.sh`: builds and installs the launchd jobs.
+- `scripts/install-service.sh`: builds and installs the launchd jobs. The CLI goes in a small app,
+  `~/.basecamp/app/basecamp.app`, so System Settings shows its name and icon (`scripts/AppIcon.icns`, made from
+  `web/public/favicon.svg`); `~/.basecamp/app/basecamp` links to the binary inside.
 - `notifier/`: the "Mac mini" notifier app (Swift, `install.sh` builds it into `~/Applications`).
   Notifications with its own icon and a picture per project (`render.swift`) instead of Script
   Editor's. `jobs_cmd.go` sends through it with the Submarine sound (Mario's pick, 2026-12-04) and
@@ -80,17 +82,20 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
 
 - launchd jobs get a bare environment. Both plists source `~/.nvm/nvm.sh` and set PATH (Homebrew,
   `/usr/local/bin` for `code`) and `SHELL`, or the scan misses nvm Node, brew and VS Code.
-- Every launchd job starts through `/bin/bash`, never the basecamp binary itself. The binary is
-  ad-hoc signed and launchd remembers the signature of a program it starts directly, so after a
+- Every launchd job starts through `/bin/bash`, never the basecamp binary itself. Without a
+  certificate the binary is ad-hoc signed, and launchd remembers the signature of a program it starts directly, so after a
   rebuild such a job stops spawning (exit 78, "spawn failed"). That hit `com.basecamp-dotfiles`
   from 2026-12-07 to 12-09 (fixed in PR #13). `install-service.sh` does not rewrite the dotfiles
   job: after changing `nightlyPlist`, run `~/.basecamp/app/basecamp dotfiles schedule --at 03:00`.
-- `arp -an` prints nothing, and no error, when basecamp starts it (or any program that isn't Apple's; seen
-  2026-12-29), even with the Local Network permission on. It works from Terminal. So `devices_neighbors.go`
-  reads the same list from macOS itself, which still follows the permission: without it the IPv4 entries are
-  missing, with no error (a `go test` run is refused; a binary built with `go test -c` elsewhere may not be).
-  An empty list counts as "not allowed", never as "no devices". The permission survived a rebuild on
-  2026-12-29.
+- macOS gives a signed basecamp an empty neighbor list, with no error, even with the Local Network permission
+  on, and `arp -an` prints nothing when basecamp starts it. Go's unsigned builds (signature name `a.out`) do get
+  the list, so a test build proves nothing (all seen 2026-12-29). `arp -an` works when the job's own shell
+  starts it, so `com.basecamp-jobs` runs `basecamp wake`, then `arp -an`, and hands both to
+  `basecamp jobs -neighbors`. That has to finish before the job's `exec`: with `exec … < <(arp -an)` the list
+  was empty again. Without that flag the devices aren't checked. Sending (`wake`) still needs the
+  permission. An empty list counts as "not allowed", never as "no devices".
+- Test programs that touch the network each add their own entry to System Settings > Local Network. Test with
+  the installed basecamp instead.
 - Without a certificate, every install changes the binary's signature, so macOS asks again whether basecamp may read `~/Documents`
   ("Failed to match existing code requirement" in tccd's log). While that window waits, other programs that open
   something in `~/Documents` can hang too, with their ports open but no answer (seen twice on 2026-12-29).
@@ -174,10 +179,10 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-29)
 
-- **Documents prompt after each install** (found 2026-12-29, branch `sign-installs`): the install script can now sign with
-  a certificate. Still to do, with Mario at the Mac: write `~/.basecamp/signing-identity`, install twice, answer
-  the windows the first time, and check that the second install asks nothing.
-- **Devices page** (live 2026-12-29, PR 29, plus the neighbor list fix, PR 30): the
+- **App icon and permissions** (2026-12-29, PR 32 and branch `app-icon`): basecamp is signed and installed as a
+  small app, so System Settings shows one entry with its icon, and a reinstall doesn't ask for Documents or
+  Local Network again (checked with two different builds). Installed from the branch; the PR still has to merge.
+- **Devices page** (live 2026-12-29, PR 29; the way it reads the list changed in PR 30 and again on `app-icon`): the
   background check fills in `/#devices` every 15 minutes. Next: Mario names the devices and marks which are
   his. Not built: names from Bonjour.
 - **Changes page** (live 2026-12-29, PR 27): notices new or changed startup files, new or changed

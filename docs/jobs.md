@@ -9,7 +9,7 @@ never reach the offsite image. The dashboard shows it in the **Jobs** tab (`/#jo
 | Piece | What it does |
 |---|---|
 | `basecamp jobs` | Writes `~/.basecamp/jobs.json`. Sends one macOS notification when a job turns red. |
-| launchd `com.basecamp-jobs` | Runs `basecamp jobs -launchd` at load and every 15 minutes. Installed by `scripts/install-service.sh`. |
+| launchd `com.basecamp-jobs` | Runs `basecamp jobs -launchd -neighbors` at load and every 15 minutes. Installed by `scripts/install-service.sh`. |
 | `GET /jobs.json` | The report, for the Jobs tab (`basecamp serve`). |
 | `GET /api/jobs/status` | `{ ok, red, warn, total, redJobs, generatedAt, message }`, CORS open, for Springboard's status dot. A missing report, or one over an hour old, is `ok: false`. |
 
