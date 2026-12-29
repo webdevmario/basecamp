@@ -18,7 +18,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
   Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public list of makers),
-  `devices_http.go` (`/api/devices`).
+  `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_http.go` (`/api/devices`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
@@ -58,6 +58,8 @@ Mac (paths, hostnames, keys, dotfile contents).
   check writes `watch.json`, the server writes `watch-accepted.json` (the first check creates it).
   Then it lists the devices on the home network. The check writes `devices.json`, the server writes
   `devices-named.json` (names, and which are Mario's), and `makers.csv` is the downloaded list of makers.
+  Check now on the Devices page (`POST /api/devices/check`) has launchd start this same job, then waits for
+  `devices.json` to be saved, because the server can't read the neighbor list itself (see Gotchas).
 - `GET /api/claude` feeds the Claude page (`/#claude`), read live (about 0.4 s).
 - Logs: `~/.basecamp/logs/<label>.log`.
 - Tailnet only: `tailnetOnly()` in `serve.go` answers 100.64.0.0/10, fd7a:115c:a1e0::/48 and loopback;
@@ -94,6 +96,15 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
   `basecamp jobs -neighbors`. That has to finish before the job's `exec`: with `exec … < <(arp -an)` the list
   was empty again. Without that flag the devices aren't checked. Sending (`wake`) still needs the
   permission. An empty list counts as "not allowed", never as "no devices".
+- A Wi-Fi extender can answer for every device behind it with one hardware address of its own. Three or more home
+  addresses on one hardware address count as an extender (it is remembered in `devices.json`), and the devices
+  behind it are listed by home address, with no hardware address or maker. A device that moves behind the extender
+  keeps its entry and name if its home address stays the same (seen there within a week). The other way round it
+  goes by its own hardware address, so it usually gets a new entry and a notification: matching by home address
+  there put names on the wrong device. Known limits: behind the extender, a stranger that gets a known device's
+  home address passes for it; a device that joins in the very check that first recognizes an extender isn't
+  announced; an extender's second hardware address looks like one new device until three devices use it; and one
+  device with three home addresses counts as an extender for good.
 - Test programs that touch the network each add their own entry to System Settings > Local Network. Test with
   the installed basecamp instead.
 - Without a certificate, every install changes the binary's signature, so macOS asks again whether basecamp may read `~/Documents`
@@ -185,7 +196,8 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   and answer the windows once more then.
 - **Devices page** (live 2026-12-29, PR 29; the way it reads the list changed in PR 30 and again in PR 33): the
   background check fills in `/#devices` every 15 minutes. Next: Mario names the devices and marks which are
-  his. Not built: names from Bonjour.
+  his. Not built: names from Bonjour. Added 2026-12-29 on branch `devices-check-now`: the Check now button, and
+  devices behind a Wi-Fi extender listed one by one (they were folded into a single unnamed device).
 - **Changes page** (live 2026-12-29, PR 27): notices new or changed startup files, new or changed
   configuration profiles, and a protection turned off; Mario accepts what he recognizes at `/#changes`.
   Read-only, and not a malware scanner. Not noticed, by design or for lack of admin rights: a script whose

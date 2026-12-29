@@ -27,12 +27,14 @@ import (
 
 const thisMacID = "this-mac"
 
-// seenDevice is one device, known by its hardware address. This Mac has several and gets one entry.
+// seenDevice is one device, known by its hardware address, or by its home address behind an extender
+// (devices_extender.go). This Mac has several and gets one entry.
 type seenDevice struct {
-	MAC       string `json:"mac"`
+	MAC       string `json:"mac"` // empty when an extender hides it
 	IP        string `json:"ip"`
 	Maker     string `json:"maker,omitempty"`
 	Router    bool   `json:"router,omitempty"`
+	Extender  string `json:"extender,omitempty"` // the extender that answered for it, by hardware address
 	FirstSeen string `json:"firstSeen"`
 	LastSeen  string `json:"lastSeen"`
 	Baseline  bool   `json:"baseline,omitempty"` // already there at the very first check
@@ -44,6 +46,7 @@ type devicesSnapshot struct {
 	CheckedAt   string                `json:"checkedAt"` // the last check that worked
 	Devices     map[string]seenDevice `json:"devices"`
 	Errors      []string              `json:"errors"`
+	Extenders   []string              `json:"extenders,omitempty"` // their hardware addresses
 	MakersTried string                `json:"makersTried,omitempty"`
 }
 
@@ -95,7 +98,6 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 	if existed && !fileExists(seenPath) {
 		snap.Started = true // damaged and set aside: what is there now isn't a trusted starting point
 	}
-	first := !snap.Started
 	named, err := loadWatchFile[devicesNamed](namedPath)
 	if err != nil {
 		return err
@@ -112,7 +114,7 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 		return saveWatchFile(seenPath, snap)
 	}
 	list, wakeErr, err := env.Neighbors()
-	found := homeDevices(list, home)
+	found, behind := homeDevices(list, home, snap.Extenders)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "devices: neighbor list:", err)
 		snap.Errors = append(snap.Errors, "Couldn't read the list of devices")
@@ -127,16 +129,9 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 		snap.Errors = append(snap.Errors, "Couldn't look for quiet devices, so some may be missing. "+allowLocalNetwork)
 	}
 
-	now := fmtTime(env.Now)
-	snap.Started, snap.CheckedAt = true, now
-	for id, f := range found {
-		d, known := snap.Devices[id]
-		if !known {
-			d = seenDevice{FirstSeen: now, Baseline: first}
-		}
-		d.MAC, d.IP, d.Router, d.LastSeen = f.MAC, f.IP, f.Router, now
-		snap.Devices[id] = d
-	}
+	stoodFor := learnExtenders(&snap, behind, named)
+	recordDevices(&snap, found, behind, stoodFor, env.Now)
+	snap.Started, snap.CheckedAt = true, fmtTime(env.Now)
 	if err := addMakers(dataDir, env, &snap); err != nil {
 		fmt.Fprintln(os.Stderr, "devices: list of makers:", err)
 	}

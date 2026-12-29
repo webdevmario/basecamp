@@ -62,7 +62,7 @@ func addMakers(dataDir string, env devicesEnv, snap *devicesSnapshot) error {
 
 	var missing []string
 	for id, d := range snap.Devices {
-		if d.Maker == "" && !privateMAC(d.MAC) {
+		if d.Maker == "" && d.MAC != "" && !privateMAC(d.MAC) {
 			missing = append(missing, id)
 		}
 	}

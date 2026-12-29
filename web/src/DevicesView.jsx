@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from "react";
-import { Alert, Badge, Modal } from "./components";
+import { RefreshCw } from "lucide-react";
+import { Alert, Badge, ICON, Modal } from "./components";
 import { Section } from "./ClaudeView";
 import { timeAgo } from "./ConfigsView";
 import { useReport } from "./useReport";
@@ -52,6 +53,18 @@ async function saveDevice(change) {
   if (!r.ok) throw new Error(`That wasn't saved (basecamp answered ${r.status}). Try again.`);
 }
 
+const CHECK_FAILED = {
+  409: "A check is already running. Give it a few seconds.",
+  504: "The check is taking longer than usual. Look for com.basecamp-jobs on the Jobs page.",
+};
+
+/** Runs the 15-minute check now, and waits for it (5 to 10 seconds). */
+async function checkDevices() {
+  const r = await fetch("/api/devices/check", { method: "POST", headers: { "X-Basecamp": "1" } });
+  if (!r.ok)
+    throw new Error(CHECK_FAILED[r.status] || `The check didn't start (basecamp answered ${r.status}).`);
+}
+
 function DeviceRow({ d, now, onOpen }) {
   const name = deviceName(d);
   const about = [
@@ -77,11 +90,22 @@ function DeviceRow({ d, now, onOpen }) {
       <div className="a-info weak tiny" style={{ overflowWrap: "anywhere" }}>
         <div>{about.join(" · ")}</div>
         <div>
-          <span className="mono">{d.ip}</span> · <span className="mono">{d.mac}</span>
+          <span className="mono">{d.ip}</span>
+          {d.mac && (
+            <>
+              {" "}
+              · <span className="mono">{d.mac}</span>
+            </>
+          )}
         </div>
         <div>
           {d.baseline ? `Here since the first check, ${day(d.firstSeen)}` : `Joined ${day(d.firstSeen)}`}
         </div>
+        {d.extender && (
+          <div>
+            {d.mac ? "Through a Wi-Fi extender" : "Behind a Wi-Fi extender, which hides its Wi-Fi address"}
+          </div>
+        )}
         {!d.mine && d.private && <div>It hides its maker, as most phones, tablets and laptops do.</div>}
       </div>
     </div>
@@ -168,6 +192,21 @@ export default function DevicesView({ devices, now = Date.now() }) {
   const { data, error, reload } = devices;
   const [saved, setSaved] = useState([]); // named on this visit
   const [open, setOpen] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(null);
+
+  const checkNow = async () => {
+    if (checking) return;
+    setChecking(true);
+    setCheckFailed(null);
+    try {
+      await checkDevices();
+      await reload();
+    } catch (err) {
+      setCheckFailed(err.message);
+    }
+    setChecking(false);
+  };
 
   const all = data?.devices || [];
   const { check, yours } = splitDevices(all, saved);
@@ -179,7 +218,7 @@ export default function DevicesView({ devices, now = Date.now() }) {
   return (
     <>
       <div className="slide-in page" style={{ maxWidth: "64rem", marginLeft: 0 }}>
-        <div className="page-head">
+        <div className="page-head wrap">
           <div>
             <h1 className="page-title">Devices</h1>
             {data?.checkedAt && (
@@ -188,7 +227,12 @@ export default function DevicesView({ devices, now = Date.now() }) {
               </p>
             )}
           </div>
+          <button className="btn interactive" onClick={checkNow} aria-busy={checking}>
+            <RefreshCw {...ICON} className={checking ? "spin" : undefined} />
+            Check now
+          </button>
         </div>
+        {checkFailed && <Alert tone="error">{checkFailed}</Alert>}
         {error && <Alert tone={data ? "error" : "information"}>{error}</Alert>}
         {stale && (
           <Alert tone="warning">The checks have stopped. Look for com.basecamp-jobs on the Jobs page.</Alert>

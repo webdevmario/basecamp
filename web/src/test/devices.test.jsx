@@ -80,3 +80,11 @@ test("only a device marked as yours can be unmarked, never the router", () => {
   expect(dialog(device("a"))).not.toContain("Not mine");
   expect(dialog(device("a", { mine: true, kind: "router" }))).not.toContain("Not mine");
 });
+
+test("a device behind an extender says so, and only shows a hardware address of its own", () => {
+  const out = html(report([device("a", { extender: true, mac: "" })]));
+  expect(out).toContain("Behind a Wi-Fi extender");
+  expect(out).not.toContain("00:00:5e");
+  expect(html(report([device("a", { extender: true })]))).toContain("Through a Wi-Fi extender");
+  expect(out).toContain("Check now");
+});
