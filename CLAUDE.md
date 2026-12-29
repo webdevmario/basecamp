@@ -195,9 +195,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-29)
 
-- **One layout for every screen** (2026-12-29, branch `layout-consistency`): Mario kept the `practical` look and asked
+- **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
-  Yours with columns. After merge: deploy with `scripts/install-service.sh`, then check the live pages.
+  Yours with columns.
 - **App icon and permissions** (done 2026-12-29, PRs 32 and 33, live): basecamp is signed and installed as a
   small app, so System Settings shows one entry with its icon, and a reinstall doesn't ask for Documents or
   Local Network again (checked with two different builds). The certificate runs out in November 2027; expect to renew it
