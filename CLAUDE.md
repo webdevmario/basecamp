@@ -17,7 +17,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches). Board:
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
-  Devices: `devices.go` (the check, run right after it), `devices_makers.go` (the public list of makers),
+  Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (the Mac's own neighbor list), `devices_makers.go` (the public list of makers),
   `devices_http.go` (`/api/devices`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
@@ -85,10 +85,12 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
   rebuild such a job stops spawning (exit 78, "spawn failed"). That hit `com.basecamp-dotfiles`
   from 2026-12-07 to 12-09 (fixed in PR #13). `install-service.sh` does not rewrite the dotfiles
   job: after changing `nightlyPlist`, run `~/.basecamp/app/basecamp dotfiles schedule --at 03:00`.
-- macOS hides the neighbor list from a program without the Local Network permission: `arp -an` then prints
-  nothing and reports no error. It works from Terminal, and launchd agents need the permission. An empty list
-  therefore counts as "not allowed", never as "no devices". The binary is ad-hoc signed, so macOS may ask
-  again after a rebuild (not confirmed).
+- `arp -an` prints nothing, and no error, when basecamp starts it (or any program that isn't Apple's; seen
+  2026-12-29), even with the Local Network permission on. It works from Terminal. So `devices_neighbors.go`
+  reads the same list from macOS itself, which still follows the permission: without it the IPv4 entries are
+  missing, with no error (a `go test` run is refused; a binary built with `go test -c` elsewhere may not be).
+  An empty list counts as "not allowed", never as "no devices". The permission survived a rebuild on
+  2026-12-29.
 - Real device names and addresses never go in this repo; the tests use made-up ones (`00:00:5e:...`).
 - `run()` in `helpers.go` kills any command after 60s (`commandTimeout`), so a hung tool (an
   `osascript` permission prompt) leaves that category short instead of hanging the scan.
@@ -164,9 +166,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-29)
 
-- **Devices page** (2026-12-29, branch `devices-page`, built, not merged or installed): waiting for Mario to
-  see it. After installing: allow basecamp under Local Network, check that `/#devices` fills in within 15
-  minutes, and check whether a rebuild loses the permission. Not built: names from Bonjour.
+- **Devices page** (live 2026-12-29, PR 29, plus the neighbor list fix on branch `devices-neighbor-list`): the
+  background check fills in `/#devices` every 15 minutes. Next: Mario names the devices and marks which are
+  his. Not built: names from Bonjour.
 - **Changes page** (live 2026-12-29, PR 27): notices new or changed startup files, new or changed
   configuration profiles, and a protection turned off; Mario accepts what he recognizes at `/#changes`.
   Read-only, and not a malware scanner. Not noticed, by design or for lack of admin rights: a script whose

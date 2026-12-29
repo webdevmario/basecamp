@@ -3,26 +3,39 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
 
 // All addresses here are made up. 02:... addresses are private ones (a phone's).
 const (
-	arpMac    = "? (10.0.0.2) at 0:0:5e:0:0:2 on en0 ifscope permanent [ethernet]\n"
-	arpRouter = "? (10.0.0.1) at 0:0:5e:0:0:1 on en0 ifscope [ethernet]\n"
-	arpTV     = "? (10.0.0.20) at 0:0:5e:0:0:20 on en0 ifscope [ethernet]\n"
-	arpPhone  = "? (10.0.0.30) at 2:0:5e:0:0:30 on en0 ifscope [ethernet]\n"
 	idTV      = "00:00:5e:00:00:20"
 	idPhone   = "02:00:5e:00:00:30"
 	makersCSV = "Registry,Assignment,Organization Name,Organization Address\nMA-L,00005E,\"Example Devices, Inc.\",\"1 Main St\"\n"
 )
+
+var (
+	mac    = answered("10.0.0.2", "00:00:5e:00:00:02", true)
+	router = answered("10.0.0.1", "00:00:5e:00:00:01", false)
+	tv     = answered("10.0.0.20", idTV, false)
+	phone  = answered("10.0.0.30", idPhone, false)
+)
+
+func answered(ip, hw string, permanent bool) neighbor {
+	m, err := net.ParseMAC(hw)
+	if err != nil {
+		panic(err)
+	}
+	return neighbor{IP: netip.MustParseAddr(ip), MAC: m, Permanent: permanent}
+}
 
 var testHome = homeNetwork{Router: netip.MustParseAddr("10.0.0.1"), Prefix: netip.MustParsePrefix("10.0.0.0/24")}
 
@@ -30,19 +43,19 @@ type fakeNetwork struct {
 	t         *testing.T
 	data      string
 	env       devicesEnv
-	arp       string
+	list      []neighbor
 	downloads int
 	makersErr error
 	sendErr   error
 }
 
 func newFakeNetwork(t *testing.T) *fakeNetwork {
-	f := &fakeNetwork{t: t, data: t.TempDir(), arp: arpRouter + arpMac + arpTV}
+	f := &fakeNetwork{t: t, data: t.TempDir(), list: []neighbor{router, mac, tv}}
 	f.env = devicesEnv{
 		Now:       time.Now(), // the maker list's age is read from the file system
 		Network:   func() (homeNetwork, error) { return testHome, nil },
 		Wake:      func(homeNetwork) error { return nil },
-		Neighbors: func() (string, error) { return f.arp, nil },
+		Neighbors: func() ([]neighbor, error) { return f.list, nil },
 		GetMakers: func() ([]byte, error) { f.downloads++; return []byte(makersCSV), f.makersErr },
 	}
 	return f
@@ -94,20 +107,31 @@ func (f *fakeNetwork) device(id string) Device {
 	return Device{}
 }
 
-func TestParseNeighbors(t *testing.T) {
-	out := arpRouter + arpMac + arpTV + strings.Replace(arpTV, "en0", "en1", 1) +
-		"? (10.0.0.3) at 0:0:5e:0:0:3 on en1 ifscope permanent [ethernet]\n" + // this Mac's Wi-Fi
-		"? (10.0.0.2) at 0:0:5e:0:0:2 on en1 ifscope [ethernet]\n" +
-		"? (10.0.0.40) at (incomplete) on en0 ifscope [ethernet]\n" +
-		"? (10.0.0.255) at ff:ff:ff:ff:ff:ff on en0 ifscope [ethernet]\n" +
-		"? (169.254.1.1) at 0:0:5e:0:0:50 on en0 [ethernet]\n" +
-		"mdns.mcast.net (224.0.0.251) at 1:0:5e:0:0:fb on en0 ifscope permanent [ethernet]\n"
-	got := parseNeighbors(out, testHome)
+func TestHomeDevices(t *testing.T) {
+	got := homeDevices([]neighbor{
+		router, mac, tv, tv,
+		answered("10.0.0.3", "00:00:5e:00:00:03", true),  // this Mac's Wi-Fi
+		answered("10.0.0.2", "00:00:5e:00:00:02", false), // and its Ethernet, seen from there
+		{IP: netip.MustParseAddr("10.0.0.40")},           // nobody answered
+		answered("10.0.0.255", "ff:ff:ff:ff:ff:ff", false),
+		answered("169.254.1.1", "00:00:5e:00:00:50", false),
+		answered("224.0.0.251", "01:00:5e:00:00:fb", true),
+	}, testHome)
 	if len(got) != 3 {
 		t.Fatalf("want this Mac, the router and the TV, got %v", got)
 	}
 	if got[thisMacID].IP != "10.0.0.2" || !got["00:00:5e:00:00:01"].Router || got[idTV].IP != "10.0.0.20" {
 		t.Errorf("got %v", got)
+	}
+}
+
+func TestLinkAddress(t *testing.T) {
+	link := &syscall.SockaddrDatalink{Nlen: 3, Alen: 6, Data: [12]int8{'e', 'n', '0', 2, 0, 0x5e, 0, 0, -1}}
+	if got := linkAddress(link).String(); got != "02:00:5e:00:00:ff" {
+		t.Errorf("got %s", got)
+	}
+	if got := linkAddress(&syscall.SockaddrDatalink{Nlen: 9, Alen: 6}); got != nil {
+		t.Errorf("a cut-off address isn't one: %s", got)
 	}
 }
 
@@ -126,7 +150,7 @@ func TestDevicesNotifyOncePerNewDevice(t *testing.T) {
 	if sent := f.check(); len(sent) != 0 {
 		t.Errorf("the first check is the starting point, sent %v", sent)
 	}
-	f.arp += arpPhone
+	f.list = append(f.list, phone)
 	f.sendErr = errors.New("no notifier")
 	f.check()
 	f.sendErr = nil
@@ -148,13 +172,13 @@ func TestDeviceThatLeavesStaysListed(t *testing.T) {
 	f := newFakeNetwork(t)
 	f.check()
 	seen := f.device(idTV)
-	f.arp = arpRouter + arpMac
+	f.list = []neighbor{router, mac}
 	f.check()
 	gone := f.device(idTV)
 	if gone.Connected || gone.LastSeen != seen.LastSeen {
 		t.Errorf("got %+v", gone)
 	}
-	f.arp += arpTV
+	f.list = append(f.list, tv)
 	if sent := f.check(); len(sent) != 0 || !f.device(idTV).Connected {
 		t.Errorf("a device that comes back isn't new, sent %v", sent)
 	}
@@ -165,23 +189,23 @@ func TestDevicesFailedChecks(t *testing.T) {
 	if code, _ := f.request("GET", "", false); code != http.StatusNotFound {
 		t.Errorf("before the first check: %d", code)
 	}
-	f.arp = "" // what macOS answers without the Local Network permission
+	f.list = nil // what macOS answers without the Local Network permission
 	f.check()
 	if _, rep := f.request("GET", "", false); len(rep.Errors) != 1 || !strings.Contains(rep.Errors[0], "Local Network") {
 		t.Errorf("a blocked first check says how to allow it: %+v", rep)
 	}
-	f.arp = arpRouter + arpMac + arpTV
+	f.list = []neighbor{router, mac, tv}
 	if sent := f.check(); len(sent) != 0 {
 		t.Errorf("the first check that works is the starting point, sent %v", sent)
 	}
 	before := f.device(idTV)
-	f.arp = ""
+	f.list = nil
 	f.check()
 	_, rep := f.request("GET", "", false)
 	if len(rep.Errors) != 1 || f.device(idTV) != before {
 		t.Errorf("a failed check keeps the list and says so: %+v", rep)
 	}
-	f.arp = arpRouter + arpMac + arpTV
+	f.list = []neighbor{router, mac, tv}
 	f.env.Wake = func(homeNetwork) error { return errors.New("not allowed") }
 	f.check()
 	if _, rep = f.request("GET", "", false); len(rep.Errors) != 1 || !strings.Contains(rep.Errors[0], "Local Network") {
@@ -207,7 +231,7 @@ func TestDamagedDeviceListIsNotTrusted(t *testing.T) {
 func TestEditDevice(t *testing.T) {
 	f := newFakeNetwork(t)
 	f.check()
-	f.arp += arpPhone
+	f.list = append(f.list, phone)
 	f.check()
 	if code, _ := f.request("PATCH", `{"id":"`+idTV+`","mine":true}`, false); code != http.StatusForbidden {
 		t.Errorf("without the header: %d", code)

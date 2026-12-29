@@ -10,14 +10,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
 
 // The device check lists what is on the home network and notices when something new joins. It runs
 // at the start of `basecamp jobs` (every 15 minutes). It sends one tiny packet to each address on
-// the network, so quiet devices answer, then reads the Mac's own list of neighbors (`arp`). It can't
+// the network, so quiet devices answer, then reads the Mac's own list of neighbors. It can't
 // see what a device does and can't block one: that is the router's job.
 //
 // Two files, one writer each, so the check and the server never overwrite each other:
@@ -67,7 +66,7 @@ type devicesEnv struct {
 	Now       time.Time
 	Network   func() (homeNetwork, error)
 	Wake      func(homeNetwork) error // makes quiet devices show up in the neighbor list
-	Neighbors func() (string, error)
+	Neighbors func() ([]neighbor, error)
 	GetMakers func() ([]byte, error) // downloads the public list of makers
 }
 
@@ -76,7 +75,7 @@ func defaultDevicesEnv() devicesEnv {
 		Now:       time.Now(),
 		Network:   findHomeNetwork,
 		Wake:      wakeDevices,
-		Neighbors: func() (string, error) { return runOutput("/usr/sbin/arp", "-an") },
+		Neighbors: readNeighbors,
 		GetMakers: downloadMakers,
 	}
 }
@@ -114,8 +113,8 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 		return saveWatchFile(seenPath, snap)
 	}
 	wakeErr := env.Wake(home)
-	out, err := env.Neighbors()
-	found := parseNeighbors(out, home)
+	list, err := env.Neighbors()
+	found := homeDevices(list, home)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "devices: neighbor list:", err)
 		snap.Errors = append(snap.Errors, "Couldn't read the list of devices")
@@ -186,77 +185,6 @@ func devicesNotification(ids []string, all map[string]seenDevice) notification {
 		body += fmt.Sprintf(" and %d more", len(lines)-3)
 	}
 	return notification{title: fmt.Sprintf("%d new devices on your network", len(lines)), body: body}
-}
-
-var neighborLine = regexp.MustCompile(`\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-fA-F:]+) on \S+(.*)`)
-
-// parseNeighbors reads `arp -an`. Only the home network counts: link-local, broadcast and multicast
-// entries are left out, and so are addresses nobody answered for. The Mac's own addresses are the
-// permanent ones. A device on both Ethernet and Wi-Fi is listed twice there and once here.
-func parseNeighbors(out string, home homeNetwork) map[string]seenDevice {
-	type entry struct {
-		ip        netip.Addr
-		mac       string
-		permanent bool
-	}
-	var entries []entry
-	own := map[string]bool{}
-	for _, line := range strings.Split(out, "\n") {
-		m := neighborLine.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		ip, err := netip.ParseAddr(m[1])
-		mac, ok := normalizeMAC(m[2])
-		if err != nil || !ok || !home.Prefix.Contains(ip) {
-			continue
-		}
-		e := entry{ip, mac, strings.Contains(m[3], "permanent")}
-		entries = append(entries, e)
-		if e.permanent {
-			own[mac] = true
-		}
-	}
-	slices.SortStableFunc(entries, func(a, b entry) int { return a.ip.Compare(b.ip) })
-	found := map[string]seenDevice{}
-	for _, e := range entries {
-		id := e.mac
-		if own[e.mac] {
-			id = thisMacID
-		}
-		d, dup := found[id]
-		if !dup {
-			d = seenDevice{MAC: e.mac, IP: e.ip.String()}
-		}
-		if e.ip == home.Router {
-			d.IP, d.Router = e.ip.String(), true
-		}
-		found[id] = d
-	}
-	return found
-}
-
-// normalizeMAC pads each part (arp prints "a:b:c" for 0a:0b:0c) and refuses group addresses.
-func normalizeMAC(s string) (string, bool) {
-	parts := strings.Split(strings.ToLower(s), ":")
-	if len(parts) != 6 {
-		return "", false
-	}
-	for i, p := range parts {
-		n, err := strconv.ParseUint(p, 16, 8)
-		if err != nil || (i == 0 && n&1 == 1) {
-			return "", false
-		}
-		parts[i] = fmt.Sprintf("%02x", n)
-	}
-	mac := strings.Join(parts, ":")
-	return mac, mac != "00:00:00:00:00:00"
-}
-
-// privateMAC says whether a device made its address up, as phones do. It then has no maker.
-func privateMAC(mac string) bool {
-	n, err := strconv.ParseUint(mac[:min(2, len(mac))], 16, 8)
-	return err == nil && n&2 != 0
 }
 
 var defaultRoute = regexp.MustCompile(`(?m)^default\s+(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(en\d+)\b`)
