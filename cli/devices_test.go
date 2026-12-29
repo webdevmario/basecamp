@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -48,6 +49,7 @@ type fakeNetwork struct {
 	downloads int
 	makersErr error
 	sendErr   error
+	start     func() error // what Check now starts
 }
 
 func newFakeNetwork(t *testing.T) *fakeNetwork {
@@ -79,8 +81,12 @@ func (f *fakeNetwork) check() []string {
 func (f *fakeNetwork) request(method, body string, header bool) (int, DevicesReport) {
 	f.t.Helper()
 	mux := http.NewServeMux()
-	registerDevicesRoutes(mux, f.data)
-	r := httptest.NewRequest(method, "/api/devices", strings.NewReader(body))
+	registerDevicesRoutes(mux, f.data, f.start)
+	path := "/api/devices"
+	if method == "POST" {
+		path += "/check"
+	}
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	if header {
 		r.Header.Set("X-Basecamp", "1")
 	}
@@ -108,7 +114,7 @@ func (f *fakeNetwork) device(id string) Device {
 }
 
 func TestHomeDevices(t *testing.T) {
-	got := homeDevices([]neighbor{
+	got, behind := homeDevices([]neighbor{
 		router, mac, tv, tv,
 		answered("10.0.0.3", "00:00:5e:00:00:03", true),  // this Mac's Wi-Fi
 		answered("10.0.0.2", "00:00:5e:00:00:02", false), // and its Ethernet, seen from there
@@ -116,12 +122,160 @@ func TestHomeDevices(t *testing.T) {
 		answered("10.0.0.255", "ff:ff:ff:ff:ff:ff", false),
 		answered("169.254.1.1", "00:00:5e:00:00:50", false),
 		answered("224.0.0.251", "01:00:5e:00:00:fb", true),
-	}, testHome)
-	if len(got) != 3 {
+	}, testHome, nil)
+	if len(got) != 3 || len(behind) != 0 {
 		t.Fatalf("want this Mac, the router and the TV, got %v", got)
 	}
 	if got[thisMacID].IP != "10.0.0.2" || !got["00:00:5e:00:00:01"].Router || got[idTV].IP != "10.0.0.20" {
 		t.Errorf("got %v", got)
+	}
+}
+
+// behindExtender is what the Mac's list shows for devices an extender answers for.
+func behindExtender(ips ...string) []neighbor {
+	list := []neighbor{router, mac, tv}
+	for _, ip := range ips {
+		list = append(list, answered(ip, "02:00:5e:00:00:99", false))
+	}
+	return list
+}
+
+func TestDevicesBehindAnExtender(t *testing.T) {
+	const at = "02:00:5e:00:00:99@"
+	f := newFakeNetwork(t)
+	f.list = append(f.list, phone)
+	f.check()
+	f.request("PATCH", `{"id":"`+idPhone+`","name":"Phone","mine":true}`, true)
+
+	// The phone (.30) moves behind the extender, next to two devices never seen before.
+	f.list = behindExtender("10.0.0.30", "10.0.0.31", "10.0.0.32")
+	if sent := f.check(); len(sent) != 1 || !strings.Contains(sent[0], "2 new devices") {
+		t.Errorf("each device behind it counts, and the phone is known: %v", sent)
+	}
+	if d := f.device(idPhone); !d.Connected || d.Name != "Phone" || !d.Extender || d.MAC != idPhone {
+		t.Errorf("phone: %+v", d)
+	}
+	if d := f.device(at + "10.0.0.31"); !d.New || !d.Extender || d.MAC != "" || d.IP != "10.0.0.31" {
+		t.Errorf("a device only seen there: %+v", d)
+	}
+
+	// Once known as an extender it stays one, with a single device behind it too.
+	f.request("PATCH", `{"id":"`+at+`10.0.0.31","name":"Watch","mine":true}`, true)
+	f.list = behindExtender("10.0.0.31")
+	f.check()
+	if _, rep := f.request("GET", "", false); len(rep.Devices) != 6 || f.device(at+"10.0.0.32").Connected {
+		t.Errorf("got %+v", rep.Devices)
+	}
+
+	// Something with a hardware address never seen before is new, even at the watch's address.
+	f.list = []neighbor{router, mac, tv, answered("10.0.0.31", "02:00:5e:00:00:31", false)}
+	if sent := f.check(); len(sent) != 1 || !strings.Contains(sent[0], "10.0.0.31") {
+		t.Errorf("it can't pass for the watch: %v", sent)
+	}
+	if d := f.device(at + "10.0.0.31"); d.Name != "Watch" || d.Connected || d.MAC != "" {
+		t.Errorf("watch: %+v", d)
+	}
+}
+
+// Some extenders use another hardware address per band.
+func TestExtenderWithASecondAddress(t *testing.T) {
+	const at = "02:00:5e:00:00:99@"
+	f := newFakeNetwork(t)
+	f.list = behindExtender("10.0.0.30", "10.0.0.31", "10.0.0.32")
+	f.check()
+	names := map[string]string{"10.0.0.30": "Tablet", "10.0.0.31": "Watch"}
+	for ip, name := range names {
+		f.request("PATCH", `{"id":"`+at+ip+`","name":"`+name+`","mine":true}`, true)
+	}
+	for _, ips := range [][]string{{"10.0.0.30", "10.0.0.31"}, {"10.0.0.31"}, {"10.0.0.30", "10.0.0.31", "10.0.0.32"}} {
+		f.list = []neighbor{router, mac, tv}
+		for _, ip := range ips {
+			f.list = append(f.list, answered(ip, "02:00:5e:00:00:98", false))
+		}
+		f.check()
+		for ip, name := range names {
+			if d := f.device(at + ip); d.Name != name || d.IP != ip || d.MAC != "" {
+				t.Errorf("%s with %v there: %+v", name, ips, d)
+			}
+		}
+	}
+	if _, rep := f.request("GET", "", false); len(rep.Devices) != 6 || !f.device(at+"10.0.0.30").Connected {
+		t.Errorf("the second address is known as an extender's too: %+v", rep.Devices)
+	}
+}
+
+func TestExtenderTakenForOneDevice(t *testing.T) {
+	f := newFakeNetwork(t)
+	f.list = behindExtender("10.0.0.30", "10.0.0.31")
+	f.check() // two addresses can be one device whose address changed
+	if _, rep := f.request("GET", "", false); len(rep.Devices) != 4 {
+		t.Errorf("got %+v", rep.Devices)
+	}
+	f.list = behindExtender("10.0.0.30", "10.0.0.31", "10.0.0.32")
+	if sent := f.check(); len(sent) != 0 || f.device("02:00:5e:00:00:99@10.0.0.31").New {
+		t.Errorf("they were there all along: %v", sent)
+	}
+	if _, rep := f.request("GET", "", false); len(rep.Devices) != 6 {
+		t.Errorf("the entry that stood for all of them is gone: %+v", rep.Devices)
+	}
+}
+
+func TestDeviceListedBothWays(t *testing.T) {
+	f := newFakeNetwork(t)
+	// The phone just moved, and .2 is this Mac.
+	f.list = append(behindExtender("10.0.0.2", "10.0.0.30", "10.0.0.31", "10.0.0.32"), phone)
+	f.check()
+	if _, rep := f.request("GET", "", false); len(rep.Devices) != 6 || f.device(idPhone).Extender {
+		t.Errorf("got %+v", rep.Devices)
+	}
+}
+
+func TestAddressAnswersForAnotherDeviceLater(t *testing.T) {
+	f := newFakeNetwork(t)
+	f.list = append(f.list, phone)
+	f.check()
+	f.env.Now = f.env.Now.Add(addressKept + time.Minute)
+	f.list = behindExtender("10.0.0.30", "10.0.0.31", "10.0.0.32")
+	f.check()
+	if f.device(idPhone).Connected {
+		t.Error("after a week the address may be someone else's")
+	}
+}
+
+func TestCheckNow(t *testing.T) {
+	f := newFakeNetwork(t)
+	f.check()
+	started := 0
+	f.start = func() error { started++; f.list = append(f.list, phone); f.check(); return nil }
+	if code, _ := f.request("POST", "", false); code != http.StatusForbidden || started != 0 {
+		t.Errorf("without the header: %d, started %d", code, started)
+	}
+	if code, rep := f.request("POST", "", true); code != http.StatusOK || started != 1 || len(rep.Devices) != 4 {
+		t.Errorf("answers with what the check saw: %d %+v", code, rep)
+	}
+	// The job is just finishing at first, so starting it does nothing. Then it takes a moment.
+	checkRetry = 20 * time.Millisecond
+	t.Cleanup(func() { checkRetry = 2 * time.Second })
+	started = 0
+	f.start = func() error {
+		if started++; started == 2 {
+			time.AfterFunc(50*time.Millisecond, func() { f.list = f.list[:3]; f.check() })
+			return errors.New("already running")
+		}
+		return nil
+	}
+	if code, _ := f.request("POST", "", true); code != http.StatusOK || started < 2 || f.device(idPhone).Connected {
+		t.Errorf("asks again and waits: %d, started %d", code, started)
+	}
+	f.start = func() error { return errors.New("no such job") }
+	if code, _ := f.request("POST", "", true); code != http.StatusInternalServerError {
+		t.Errorf("a check that can't start: %d", code)
+	}
+	seenPath, _ := devicesPaths(f.data)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	if err := checkDevicesNow(ctx, seenPath, func() error { return nil }); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a check that never ends: %v", err)
 	}
 }
 

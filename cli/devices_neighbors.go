@@ -83,8 +83,9 @@ func parseMAC(s string) net.HardwareAddr {
 
 // homeDevices picks the devices out of the neighbor list. Only the home network counts: link-local,
 // broadcast and multicast entries are left out, and so are addresses nobody answered for. A device
-// on both Ethernet and Wi-Fi is listed twice there and once here.
-func homeDevices(list []neighbor, home homeNetwork) map[string]seenDevice {
+// on both Ethernet and Wi-Fi is listed twice there and once here. The devices behind an extender
+// (one in the list, or a hardware address with several home addresses) come separately.
+func homeDevices(list []neighbor, home homeNetwork, extenders []string) (found map[string]seenDevice, behind []seenDevice) {
 	list = slices.DeleteFunc(slices.Clone(list), func(n neighbor) bool {
 		return !home.Prefix.Contains(n.IP) || !deviceMAC(n.MAC)
 	})
@@ -95,22 +96,45 @@ func homeDevices(list []neighbor, home homeNetwork) map[string]seenDevice {
 		}
 	}
 	slices.SortStableFunc(list, func(a, b neighbor) int { return a.IP.Compare(b.IP) })
-	found := map[string]seenDevice{}
+	found = map[string]seenDevice{}
+	ips := map[string][]string{} // by id
 	for _, n := range list {
-		id := n.MAC.String()
+		mac, ip := n.MAC.String(), n.IP.String()
+		id := mac
 		if own[id] {
 			id = thisMacID
 		}
 		d, dup := found[id]
 		if !dup {
-			d = seenDevice{MAC: n.MAC.String(), IP: n.IP.String()}
+			d = seenDevice{MAC: mac, IP: ip}
 		}
 		if n.IP == home.Router {
-			d.IP, d.Router = n.IP.String(), true
+			d.IP, d.Router = ip, true
 		}
 		found[id] = d
+		if !slices.Contains(ips[id], ip) {
+			ips[id] = append(ips[id], ip)
+		}
 	}
-	return found
+	for mac, d := range found {
+		if mac != thisMacID && !d.Router && (len(ips[mac]) >= extenderMin || slices.Contains(extenders, mac)) {
+			delete(found, mac)
+			for _, ip := range ips[mac] {
+				behind = append(behind, seenDevice{IP: ip, Extender: mac})
+			}
+		}
+	}
+	// A device that just moved can be listed both ways for a while. It is there once.
+	behind = slices.DeleteFunc(behind, func(b seenDevice) bool {
+		for id := range found {
+			if slices.Contains(ips[id], b.IP) {
+				return true
+			}
+		}
+		return false
+	})
+	slices.SortFunc(behind, func(a, b seenDevice) int { return strings.Compare(a.IP+a.Extender, b.IP+b.Extender) })
+	return found, behind
 }
 
 // deviceMAC refuses group addresses and empty ones.
