@@ -43,7 +43,7 @@ This builds the CLI and the dashboard into `~/.basecamp/app` and installs three 
 |---|---|
 | `com.basecamp` | `basecamp serve` on port 3050, restarted if it stops |
 | `com.basecamp-scan` | `basecamp scan` at login and every hour, into `~/.basecamp/scan.json` |
-| `com.basecamp-jobs` | `basecamp jobs` at login and every 15 minutes, into `~/.basecamp/jobs.json`; notifies when a job turns red |
+| `com.basecamp-jobs` | `basecamp jobs` at login and every 15 minutes, into `~/.basecamp/jobs.json`; notifies when a job turns red or something on the Mac changed |
 
 The server only answers tailnet (Tailscale) and localhost clients. Re-run the script after pulling
 changes; `scripts/install-service.sh --remove` uninstalls (your data in `~/.basecamp` stays).
@@ -72,7 +72,7 @@ live scan and notes.
 | `basecamp dotfiles schedule` | Save and push every night at 03:00 (launchd) |
 | `basecamp projects [-pretty]` | Check the git repos in your project folders (see Projects below) |
 | `basecamp board [-pretty]` | Group your projects by whose move is next, from your own notes (see Board below) |
-| `basecamp jobs` | Check scheduled jobs and backups into `~/.basecamp/jobs.json` ([docs/jobs.md](docs/jobs.md)) |
+| `basecamp jobs` | Check scheduled jobs and backups into `~/.basecamp/jobs.json` ([docs/jobs.md](docs/jobs.md)), and note what changed on the Mac (see Changes below) |
 
 ## Server API
 
@@ -88,6 +88,8 @@ live scan and notes.
 | `GET /api/projects` | The Projects page: every repo, checked live (about a second) |
 | `GET /api/board` | The Board page: your notes files and repos, read live (about a second and a half) |
 | `GET /api/jobs/status` | One green/red answer for Springboard, CORS open |
+| `GET /api/watch` | The Changes page: protections, and the changes to review |
+| `POST /api/watch/accept`, `POST /api/watch/undo` | Accept changes, or take back the last accept (both need an `X-Basecamp` header) |
 
 ## Dashboard
 
@@ -105,6 +107,10 @@ live scan and notes.
 - **Jobs** (`/#jobs`): every scheduled LaunchAgent, its last run and result, a timeline of the
   night, log tails, and whether each backup is fresh and reaches the offsite image. See
   [docs/jobs.md](docs/jobs.md).
+- **Changes** (`/#changes`): startup items and configuration profiles that are new or changed since you
+  last accepted them, and FileVault, Gatekeeper, System Integrity Protection or the firewall being turned
+  off. You get one notification per change. The first check accepts what is already there. It is
+  read-only and doesn't detect or remove malware.
 - **Projects** (`/#projects`): every git repo in your project folders, and the work in it that
   exists only on this Mac: uncommitted changes (in the checkout or any worktree), commits on no
   remote, repos with no remote, folders not in git. It also lists what to tidy (merged branches,
