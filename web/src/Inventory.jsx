@@ -1,6 +1,16 @@
 import React, { useState } from "react";
 import { ChevronRight, Pencil, Plus } from "lucide-react";
-import { Alert, Badge, CategoryIcon, ICON, ICON_SM, ScoreRing, SearchField, StatusBadge } from "./components";
+import {
+  Alert,
+  Badge,
+  CategoryIcon,
+  ICON,
+  ICON_SM,
+  PageHead,
+  ScoreRing,
+  SearchField,
+  StatusBadge,
+} from "./components";
 import { filterInventory } from "./health";
 import { getNote } from "./notes";
 
@@ -72,20 +82,24 @@ export default function Inventory({
   const count = results.reduce((n, c) => n + c.items.length, 0);
   const incomplete = scope.filter((c) => c.warnings?.length);
   const title = category?.label || "Inventory";
-  const Heading = category ? "h1" : "h2";
+  const ring = total > 0 && !incomplete.length && (
+    <ScoreRing score={score} size={44} label={title + " health " + score + " out of 100"} />
+  );
   return (
     <section aria-label={title}>
-      <div className="inventory-head">
-        {total > 0 && !incomplete.length && (
-          <ScoreRing score={score} size={44} label={title + " health " + score + " out of 100"} />
-        )}
-        <div>
-          <Heading className={category ? "page-title" : "section-title"}>{title}</Heading>
-          <p className="weak tiny">
-            {category ? category.desc : total + " items across " + scope.length + " categories"}
-          </p>
+      {category ? (
+        <PageHead title={title} sub={category.desc} aside={ring} />
+      ) : (
+        <div className="inventory-head">
+          <div>
+            <h2 className="cl-h">{title}</h2>
+            <p className="weak tiny">
+              {total} items across {scope.length} categories
+            </p>
+          </div>
+          {ring}
         </div>
-      </div>
+      )}
       {incomplete.map((c) => (
         <Alert key={c.id} tone="warning">
           <strong>{c.label} check incomplete. </strong>

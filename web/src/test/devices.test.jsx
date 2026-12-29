@@ -40,26 +40,44 @@ test("a device is called by its name, then its kind, then its maker", () => {
   expect(deviceName(device("a"))).toBe("Unknown device");
 });
 
-test("new devices come first, and one just named keeps its place", () => {
+test("devices are split into new, to check and yours, and one just named keeps its place", () => {
   const list = [
     device("old"),
     device("mine", { mine: true }),
     device("new", { new: true, baseline: false }),
     device("named", { mine: true, baseline: false }),
   ];
-  const { check, yours } = splitDevices(list, ["named"]);
-  expect(check.map((d) => d.id)).toEqual(["new", "named", "old"]);
-  expect(yours.map((d) => d.id)).toEqual(["mine"]);
+  const ids = (saved) =>
+    Object.fromEntries(Object.entries(splitDevices(list, saved)).map(([k, v]) => [k, v.map((d) => d.id)]));
+  expect(ids(["named"])).toEqual({ joined: ["new", "named"], check: ["old"], yours: ["mine"] });
+  expect(ids([])).toEqual({ joined: ["new"], check: ["old"], yours: ["mine", "named"] });
 });
 
-test("the page explains hidden makers and devices that left", () => {
+test("only groups with devices in them show, and an empty list to check says so", () => {
+  const some = html(report([device("a")]));
+  expect(some).toContain("Here since the first check");
+  expect(some).not.toContain("Joined your network");
+  expect(some).not.toContain('aria-label="Yours"');
+  const none = html(report([device("a", { mine: true })]));
+  expect(none).toContain("Every device is yours");
+  expect(none).toContain('aria-label="Yours"');
+});
+
+test("the page shows hidden makers and devices that left", () => {
   const out = html(
     report([device("a", { private: true, new: true, baseline: false }), device("b", { connected: false })]),
   );
-  expect(out).toContain("hides its maker");
-  expect(out).toContain("Joined");
+  expect(out).toContain("Hides its maker");
+  expect(out).toContain("Joined your network");
   expect(out).toContain("Last seen");
   expect(out).toContain("1 on your network now");
+});
+
+test("naming a device explains what it hides", () => {
+  const dialog = (d) => renderToStaticMarkup(<DeviceDialog d={d} onClose={() => {}} onSaved={() => {}} />);
+  expect(dialog(device("a", { private: true }))).toContain("hides its maker");
+  expect(dialog(device("a", { extender: true, mac: "" }))).toContain("hides its Wi-Fi address");
+  expect(dialog(device("a", { extender: true }))).not.toContain("hides its");
 });
 
 test("stopped and failed checks are shown", () => {

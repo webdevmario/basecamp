@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarClock, GitPullRequest, Hourglass, Info, RefreshCw, TriangleAlert } from "lucide-react";
-import { Alert, Badge, ICON, Modal } from "./components";
+import { Alert, Badge, ICON, Modal, PageHead } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { Markdown } from "./markdown";
 import { useReport } from "./useReport";
@@ -214,22 +214,22 @@ export default function BoardView({ board }) {
 
   return (
     <div className="slide-in page">
-      <div className="page-head wrap">
-        <div>
-          <h1 className="page-title">Board</h1>
-          <p className="page-sub">
-            {data
-              ? `From your board, review list and git. Checked ${timeAgo(data.generatedAt)}`
-              : loading
-                ? "Reading your notes…"
-                : `The Board page talks to basecamp serve, which is not reachable (${error})`}
-          </p>
-        </div>
-        <button className="btn interactive" onClick={reload} aria-busy={loading}>
-          <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
-          Check again
-        </button>
-      </div>
+      <PageHead
+        title="Board"
+        sub={
+          data
+            ? `Checked ${timeAgo(data.generatedAt)} · from your board, review list and git`
+            : loading
+              ? "Reading your notes…"
+              : `The Board page talks to basecamp serve, which is not reachable (${error})`
+        }
+        actions={
+          <button className="btn interactive" onClick={reload} aria-busy={loading}>
+            <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
+            Check again
+          </button>
+        }
+      />
 
       {data && error && (
         <Alert tone="error">The last check didn’t finish ({error}). This shows the one before it.</Alert>

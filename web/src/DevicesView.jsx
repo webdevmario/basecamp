@@ -1,7 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { Alert, Badge, ICON, Modal } from "./components";
-import { Section } from "./ClaudeView";
+import { Alert, Badge, ICON, Modal, PageHead, Section } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { useReport } from "./useReport";
 
@@ -32,12 +31,16 @@ export function deviceName(d) {
   return d.maker ? `${d.maker} device` : "Unknown device";
 }
 
-/** Devices saved on this visit stay where they were until the page is left. New ones come first. */
+/**
+ * The page's three groups: joined since the first check, there from the start and not yours yet, and
+ * yours. Devices saved on this visit stay where they were until the page is left.
+ */
 export function splitDevices(devices, saved) {
-  const check = devices.filter((d) => !d.mine || saved.includes(d.id));
+  const left = devices.filter((d) => !d.mine || saved.includes(d.id));
   return {
-    check: [...check.filter((d) => !d.baseline), ...check.filter((d) => d.baseline)],
-    yours: devices.filter((d) => !check.includes(d)),
+    joined: left.filter((d) => !d.baseline),
+    check: left.filter((d) => d.baseline),
+    yours: devices.filter((d) => !left.includes(d)),
   };
 }
 
@@ -65,49 +68,51 @@ async function checkDevices() {
     throw new Error(CHECK_FAILED[r.status] || `The check didn't start (basecamp answered ${r.status}).`);
 }
 
+const LIST_HEAD = (
+  <div className="dev-grid grid-head eyebrow list-head">
+    <span>Device</span>
+    <span>Status</span>
+    <span>Address</span>
+    <span>First seen</span>
+    <span />
+  </div>
+);
+
 function DeviceRow({ d, now, onOpen }) {
   const name = deviceName(d);
   const about = [
     name !== `${d.maker} device` && d.maker,
-    d.connected ? "On the network now" : `Last seen ${timeAgo(d.lastSeen, now)}`,
+    !d.mine && d.private && "Hides its maker",
+    d.extender && d.mac && "Through a Wi-Fi extender",
   ].filter(Boolean);
   return (
-    <div className="cl-grid row">
+    <div className="dev-grid row">
       <div className="a-name">
-        <div style={{ overflowWrap: "anywhere" }}>{name}</div>
-        {d.new && <Badge tone="warning">New</Badge>}
+        <div className="item-name">{name}</div>
+        {about.length > 0 && <div className="weak tiny">{about.join(" · ")}</div>}
       </div>
-      <div style={{ gridArea: "status" }}>
-        <button
-          className="btn interactive"
-          style={{ minWidth: "7rem" }}
-          aria-label={`${d.mine ? "Rename" : "Name"} ${name}, ${d.ip}`}
-          onClick={onOpen}
-        >
-          {d.mine ? "Rename" : "Name"}
-        </button>
-      </div>
-      <div className="a-info weak tiny" style={{ overflowWrap: "anywhere" }}>
-        <div>{about.join(" · ")}</div>
-        <div>
-          <span className="mono">{d.ip}</span>
-          {d.mac && (
-            <>
-              {" "}
-              · <span className="mono">{d.mac}</span>
-            </>
-          )}
-        </div>
-        <div>
-          {d.baseline ? `Here since the first check, ${day(d.firstSeen)}` : `Joined ${day(d.firstSeen)}`}
-        </div>
-        {d.extender && (
-          <div>
-            {d.mac ? "Through a Wi-Fi extender" : "Behind a Wi-Fi extender, which hides its Wi-Fi address"}
-          </div>
+      <div className="a-status">
+        {d.connected ? (
+          <Badge tone="success">On now</Badge>
+        ) : (
+          <Badge>Last seen {timeAgo(d.lastSeen, now)}</Badge>
         )}
-        {!d.mine && d.private && <div>It hides its maker, as most phones, tablets and laptops do.</div>}
       </div>
+      <div className="a-addr weak tiny">
+        <div className="mono">{d.ip}</div>
+        {d.mac ? <div className="mono">{d.mac}</div> : d.extender && <div>Behind a Wi-Fi extender</div>}
+      </div>
+      <div className="a-seen weak tiny">
+        <span className="dev-label">First seen </span>
+        {day(d.firstSeen)}
+      </div>
+      <button
+        className="a-act btn interactive"
+        aria-label={`${d.mine ? "Rename" : "Name"} ${name}, ${d.ip}`}
+        onClick={onOpen}
+      >
+        {d.mine ? "Rename" : "Name"}
+      </button>
     </div>
   );
 }
@@ -148,6 +153,12 @@ export function DeviceDialog({ d, onClose, onSaved }) {
     >
       <form className="modal-body" onSubmit={submit}>
         {failed && <Alert tone="error">{failed}</Alert>}
+        {!d.mine && d.private && (
+          <p className="hint">It hides its maker, as most phones, tablets and laptops do.</p>
+        )}
+        {d.extender && !d.mac && (
+          <p className="hint">It’s behind a Wi-Fi extender, which hides its Wi-Fi address.</p>
+        )}
         <label className="label" htmlFor={id}>
           Name
         </label>
@@ -209,29 +220,33 @@ export default function DevicesView({ devices, now = Date.now() }) {
   };
 
   const all = data?.devices || [];
-  const { check, yours } = splitDevices(all, saved);
+  const { joined, check, yours } = splitDevices(all, saved);
   const here = all.filter((d) => d.connected).length;
   // A check that ran and failed says so itself.
   const stale = data && !data.errors.length && now - Date.parse(data.checkedAt) > STALE_MS;
-  const rows = (list) => list.map((d) => <DeviceRow key={d.id} d={d} now={now} onOpen={() => setOpen(d)} />);
+  const group = (title, list, sub) =>
+    list.length > 0 && (
+      <Section title={title} count={list.length} sub={sub}>
+        {LIST_HEAD}
+        {list.map((d) => (
+          <DeviceRow key={d.id} d={d} now={now} onOpen={() => setOpen(d)} />
+        ))}
+      </Section>
+    );
 
   return (
     <>
-      <div className="slide-in page" style={{ maxWidth: "64rem", marginLeft: 0 }}>
-        <div className="page-head wrap">
-          <div>
-            <h1 className="page-title">Devices</h1>
-            {data?.checkedAt && (
-              <p className="page-sub">
-                Checked {timeAgo(data.checkedAt, now)} · {here} on your network now
-              </p>
-            )}
-          </div>
-          <button className="btn interactive" onClick={checkNow} aria-busy={checking}>
-            <RefreshCw {...ICON} className={checking ? "spin" : undefined} />
-            Check now
-          </button>
-        </div>
+      <div className="slide-in page">
+        <PageHead
+          title="Devices"
+          sub={data?.checkedAt && `Checked ${timeAgo(data.checkedAt, now)} · ${here} on your network now`}
+          actions={
+            <button className="btn interactive" onClick={checkNow} aria-busy={checking}>
+              <RefreshCw {...ICON} className={checking ? "spin" : undefined} />
+              Check now
+            </button>
+          }
+        />
         {checkFailed && <Alert tone="error">{checkFailed}</Alert>}
         {error && <Alert tone={data ? "error" : "information"}>{error}</Alert>}
         {stale && (
@@ -244,10 +259,14 @@ export default function DevicesView({ devices, now = Date.now() }) {
         ))}
         {data?.checkedAt && (
           <div className="cl-col">
-            <Section title="To check" sub={check.length ? "Name the ones you recognize." : undefined}>
-              {check.length ? rows(check) : <div className="empty">Every device is yours.</div>}
-            </Section>
-            <Section title="Yours">{rows(yours)}</Section>
+            {group("New", joined, "Joined your network since the first check. Name the ones you recognize.")}
+            {group("To check", check, "Here since the first check. Name the ones you recognize.")}
+            {!joined.length && !check.length && (
+              <Section title="To check">
+                <div className="empty">Every device is yours.</div>
+              </Section>
+            )}
+            {group("Yours", yours)}
           </div>
         )}
       </div>

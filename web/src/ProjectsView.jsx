@@ -9,7 +9,7 @@ import {
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
-import { Alert, Badge, CopyButton, ICON, ICON_SM, SearchField, clickable } from "./components";
+import { Alert, Badge, CopyButton, ICON, ICON_SM, PageHead, SearchField, clickable } from "./components";
 import { matchTerms } from "./health";
 import { timeAgo } from "./ConfigsView";
 import { getNote } from "./notes";
@@ -384,13 +384,15 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
 
   if (!data) {
     return (
-      <div className="page" style={{ maxWidth: "50rem", marginLeft: 0 }}>
-        <h1 className="page-title">Projects</h1>
-        <p className="page-sub" style={{ marginBottom: "1rem" }}>
-          {loading
-            ? "Checking your repos…"
-            : `The Projects page talks to basecamp serve, which is not reachable (${error}). The same check is on the command line:`}
-        </p>
+      <div className="page">
+        <PageHead
+          title="Projects"
+          sub={
+            loading
+              ? "Checking your repos…"
+              : `The Projects page talks to basecamp serve, which is not reachable (${error}). The same check is on the command line:`
+          }
+        />
         {!loading && <pre className="code">basecamp projects -pretty</pre>}
       </div>
     );
@@ -415,11 +417,11 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
 
   return (
     <div className="slide-in page">
-      <div className="page-head wrap">
-        <div>
-          <h1 className="page-title">Projects</h1>
-          <p className="page-sub">
-            Git repos in{" "}
+      <PageHead
+        title="Projects"
+        sub={
+          <>
+            Checked {timeAgo(data.generatedAt)}, without fetching · repos in{" "}
             {roots.length
               ? roots.map((r, i) => (
                   <React.Fragment key={r}>
@@ -428,14 +430,15 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
                   </React.Fragment>
                 ))
               : "no folder yet"}
-            . Checked {timeAgo(data.generatedAt)}, without fetching.
-          </p>
-        </div>
-        <button className="btn interactive" onClick={reload} aria-busy={loading}>
-          <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
-          Check again
-        </button>
-      </div>
+          </>
+        }
+        actions={
+          <button className="btn interactive" onClick={reload} aria-busy={loading}>
+            <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
+            Check again
+          </button>
+        }
+      />
 
       {error && (
         <Alert tone="error">The last check didn’t finish ({error}). This shows the one before it.</Alert>

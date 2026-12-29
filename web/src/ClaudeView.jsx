@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { Alert, Badge, ICON, ICON_SM, clickable } from "./components";
+import { Alert, Badge, ICON, ICON_SM, PageHead, Section, clickable } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { useReport } from "./useReport";
 
@@ -51,23 +51,6 @@ function BackupBadge({ state, synced }) {
   return <Badge tone={b.tone}>{b.label}</Badge>;
 }
 
-export function Section({ title, sub, count, children }) {
-  return (
-    <section className="cl-section" aria-label={title}>
-      <div className="cl-section-head">
-        <h2 className="cl-h">
-          {title}
-          {count != null && <span className="weak"> · {count}</span>}
-        </h2>
-        {sub && <p className="weak tiny">{sub}</p>}
-      </div>
-      <div className="card" style={{ overflow: "hidden" }}>
-        {children}
-      </div>
-    </section>
-  );
-}
-
 // A skill or scheduled task. The description is clamped to two lines; the row opens it.
 function SkillRow({ s, open, onToggle }) {
   const long = (s.description || "").length > 140;
@@ -114,13 +97,15 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
 
   if (!data) {
     return (
-      <div className="page" style={{ maxWidth: "50rem", marginLeft: 0 }}>
-        <h1 className="page-title">Claude</h1>
-        <p className="page-sub" style={{ marginBottom: "1rem" }}>
-          {loading
-            ? "Reading your Claude setup…"
-            : `The Claude page talks to basecamp serve, which is not reachable (${error}). The same check is on the command line:`}
-        </p>
+      <div className="page">
+        <PageHead
+          title="Claude"
+          sub={
+            loading
+              ? "Reading your Claude setup…"
+              : `The Claude page talks to basecamp serve, which is not reachable (${error}). The same check is on the command line:`
+          }
+        />
         {!loading && <pre className="code">basecamp claude -pretty</pre>}
       </div>
     );
@@ -137,19 +122,16 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
 
   return (
     <div className="slide-in page">
-      <div className="page-head wrap">
-        <div>
-          <h1 className="page-title">Claude</h1>
-          <p className="page-sub">
-            Claude Code and the Claude desktop app on this Mac, and whether each piece is in the config backup
-            for a new Mac. Checked {timeAgo(data.generatedAt)}.
-          </p>
-        </div>
-        <button className="btn interactive" onClick={reload} aria-busy={loading}>
-          <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
-          Check again
-        </button>
-      </div>
+      <PageHead
+        title="Claude"
+        sub={`Checked ${timeAgo(data.generatedAt)} · Claude Code and the desktop app on this Mac`}
+        actions={
+          <button className="btn interactive" onClick={reload} aria-busy={loading}>
+            <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
+            Check again
+          </button>
+        }
+      />
 
       {error && (
         <Alert tone="error">The last check didn’t finish ({error}). This shows the one before it.</Alert>
