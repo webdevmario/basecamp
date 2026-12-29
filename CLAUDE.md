@@ -17,7 +17,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches). Board:
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
-  Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public list of makers),
+  Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public lists of makers), `devices_lookup.go` (the name each device gives, and whether it has a web page),
   `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_http.go` (`/api/devices`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (PageHead, Section, Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
@@ -57,7 +57,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   and FileVault, Gatekeeper, SIP or the firewall going from on to off. One notification per change. The
   check writes `watch.json`, the server writes `watch-accepted.json` (the first check creates it).
   Then it lists the devices on the home network. The check writes `devices.json`, the server writes
-  `devices-named.json` (names, and which are Mario's), and `makers.csv` is the downloaded list of makers.
+  `devices-named.json` (names, and which are Mario's), and `makers-all.csv` is the three downloaded lists of makers in one file.
   Check now on the Devices page (`POST /api/devices/check`) has launchd start this same job, then waits for
   `devices.json` to be saved, because the server can't read the neighbor list itself (see Gotchas).
 - `GET /api/claude` feeds the Claude page (`/#claude`), read live (about 0.4 s).
@@ -198,13 +198,17 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 - **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
   Yours with columns.
+- **Device details** (2026-12-29, branch `device-details`): each row's button opens Details, with the name the device
+  gives itself (its own Bonjour answer first, then the router's), the maker from the IEEE's lists for small makers too,
+  and a link to the device's own page. The lookups go out from the signed basecamp under launchd, which wasn't
+  tried before the merge (an unsigned build proves nothing), so check for names on the live page after the deploy.
 - **App icon and permissions** (done 2026-12-29, PRs 32 and 33, live): basecamp is signed and installed as a
   small app, so System Settings shows one entry with its icon, and a reinstall doesn't ask for Documents or
   Local Network again (checked with two different builds). The certificate runs out in November 2027; expect to renew it
   and answer the windows once more then.
 - **Devices page** (live 2026-12-29, PR 29; the way it reads the list changed in PR 30 and again in PR 33): the
   background check fills in `/#devices` every 15 minutes. Next: Mario names the devices and marks which are
-  his. Not built: names from Bonjour. PR 35 (live 2026-12-29) added the Check now button, and lists devices
+  his. PR 35 (live 2026-12-29) added the Check now button, and lists devices
   behind a Wi-Fi extender one by one (they were folded into a single unnamed device).
 - **Changes page** (live 2026-12-29, PR 27): notices new or changed startup files, new or changed
   configuration profiles, and a protection turned off; Mario accepts what he recognizes at `/#changes`.

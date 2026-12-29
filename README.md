@@ -117,9 +117,11 @@ live scan and notes.
   off. You get one notification per change. The first check accepts what is already there. It is
   read-only and doesn't detect or remove malware.
 - **Devices** (`/#devices`): everything seen on your home network, with its maker when known and when it
-  was first and last seen. Name the ones you recognize; you get one notification when something new joins.
-  Every 15 minutes it sends one byte to each home address, then reads the Mac's own neighbor list. It
-  can't see what a device does or block it. Makers come from the public IEEE list (3.9 MB, downloaded
+  was first and last seen. Details also shows the name a device gives itself and a link to its own page, if
+  it has one. Name the ones you recognize; you get one notification when something new joins.
+  Every 15 minutes it sends one byte to each home address, then reads the Mac's own neighbor list, and asks the
+  router and each device for a name and whether it has a web page. It
+  can't see what a device does or block it. Makers come from the public IEEE list (5.4 MB, downloaded
   whole every 90 days), so no address leaves the Mac. macOS has to allow basecamp under System Settings >
   Privacy & Security > Local Network. A phone that changes its private address shows up as new.
 - **Projects** (`/#projects`): every git repo in your project folders, and the work in it that

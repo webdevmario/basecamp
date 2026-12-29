@@ -33,6 +33,8 @@ type seenDevice struct {
 	MAC       string `json:"mac"` // empty when an extender hides it
 	IP        string `json:"ip"`
 	Maker     string `json:"maker,omitempty"`
+	Called    string `json:"called,omitempty"` // the name it gives itself (devices_lookup.go)
+	Page      bool   `json:"page,omitempty"`   // it has a web page of its own
 	Router    bool   `json:"router,omitempty"`
 	Extender  string `json:"extender,omitempty"` // the extender that answered for it, by hardware address
 	FirstSeen string `json:"firstSeen"`
@@ -46,8 +48,8 @@ type devicesSnapshot struct {
 	CheckedAt   string                `json:"checkedAt"` // the last check that worked
 	Devices     map[string]seenDevice `json:"devices"`
 	Errors      []string              `json:"errors"`
-	Extenders   []string              `json:"extenders,omitempty"` // their hardware addresses
-	MakersTried string                `json:"makersTried,omitempty"`
+	Extenders   []string              `json:"extenders,omitempty"`   // their hardware addresses
+	MakersTried string                `json:"makersAsked,omitempty"` // the last download, worked or not
 }
 
 type namedDevice struct {
@@ -70,7 +72,8 @@ type devicesEnv struct {
 	Now       time.Time
 	Network   func() (homeNetwork, error)
 	Neighbors func() (list []neighbor, wakeErr, err error)
-	GetMakers func() ([]byte, error) // downloads the public list of makers
+	GetMakers func() ([]byte, error) // downloads the public lists of makers
+	LookUp    func(router netip.Addr, ips []string) map[string]deviceDetails
 }
 
 func defaultDevicesEnv(neighbors io.Reader) devicesEnv {
@@ -79,6 +82,7 @@ func defaultDevicesEnv(neighbors io.Reader) devicesEnv {
 		Network:   findHomeNetwork,
 		Neighbors: func() ([]neighbor, error, error) { return readNeighbors(neighbors) },
 		GetMakers: downloadMakers,
+		LookUp:    lookUpDevices,
 	}
 }
 
@@ -135,6 +139,7 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 	if err := addMakers(dataDir, env, &snap); err != nil {
 		fmt.Fprintln(os.Stderr, "devices: list of makers:", err)
 	}
+	addDetails(env, home, &snap)
 
 	var fresh []string
 	for id, d := range snap.Devices {

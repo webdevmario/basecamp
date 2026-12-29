@@ -22,6 +22,8 @@ const device = (id, extra) => ({
 const report = (devices, extra) => ({ checkedAt: "2026-01-05T09:50:00Z", devices, errors: [], ...extra });
 const html = (data, error = null) =>
   renderToStaticMarkup(<DevicesView devices={{ data, error, reload() {} }} now={NOW} />);
+const dialog = (d) =>
+  renderToStaticMarkup(<DeviceDialog d={d} now={NOW} onClose={() => {}} onSaved={() => {}} />);
 
 test("the sidebar counts devices not marked as yours, and warns only about new ones", () => {
   expect(devicesCount({ data: null })).toBeNull();
@@ -73,11 +75,23 @@ test("the page shows hidden makers and devices that left", () => {
   expect(out).toContain("1 on your network now");
 });
 
-test("naming a device explains what it hides", () => {
-  const dialog = (d) => renderToStaticMarkup(<DeviceDialog d={d} onClose={() => {}} onSaved={() => {}} />);
-  expect(dialog(device("a", { private: true }))).toContain("hides its maker");
-  expect(dialog(device("a", { extender: true, mac: "" }))).toContain("hides its Wi-Fi address");
-  expect(dialog(device("a", { extender: true }))).not.toContain("hides its");
+test("the details show what a device says about itself, and leave out what isn't known", () => {
+  const all = dialog(device("a", { called: "Example-TV", maker: "Example", page: true }));
+  for (const text of ["On now", "Example-TV", "00:00:5e:00:00:20", 'href="http://10.0.0.20"'])
+    expect(all).toContain(text);
+  const few = dialog(device("a"));
+  for (const label of ["Calls itself", "Maker", "Its own page"]) expect(few).not.toContain(label);
+});
+
+test("the list shows what an unnamed device calls itself", () => {
+  expect(html(report([device("a", { called: "Example-TV" })]))).toContain("Calls itself Example-TV");
+  expect(html(report([device("a", { called: "Example-TV", mine: true })]))).not.toContain("Calls itself");
+});
+
+test("the details explain what a device hides", () => {
+  expect(dialog(device("a", { private: true }))).toContain("Hidden, as on most phones");
+  expect(dialog(device("a", { extender: true, mac: "" }))).toContain("Hidden by your Wi-Fi extender");
+  expect(dialog(device("a", { extender: true }))).not.toContain("Hidden");
 });
 
 test("stopped and failed checks are shown", () => {
@@ -93,7 +107,6 @@ test("stopped and failed checks are shown", () => {
 });
 
 test("only a device marked as yours can be unmarked, never the router", () => {
-  const dialog = (d) => renderToStaticMarkup(<DeviceDialog d={d} onClose={() => {}} onSaved={() => {}} />);
   expect(dialog(device("a", { mine: true }))).toContain("Not mine");
   expect(dialog(device("a"))).not.toContain("Not mine");
   expect(dialog(device("a", { mine: true, kind: "router" }))).not.toContain("Not mine");
