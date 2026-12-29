@@ -196,8 +196,8 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   and answer the windows once more then.
 - **Devices page** (live 2026-12-29, PR 29; the way it reads the list changed in PR 30 and again in PR 33): the
   background check fills in `/#devices` every 15 minutes. Next: Mario names the devices and marks which are
-  his. Not built: names from Bonjour. Added 2026-12-29 on branch `devices-check-now`: the Check now button, and
-  devices behind a Wi-Fi extender listed one by one (they were folded into a single unnamed device).
+  his. Not built: names from Bonjour. PR 35 (live 2026-12-29) added the Check now button, and lists devices
+  behind a Wi-Fi extender one by one (they were folded into a single unnamed device).
 - **Changes page** (live 2026-12-29, PR 27): notices new or changed startup files, new or changed
   configuration profiles, and a protection turned off; Mario accepts what he recognizes at `/#changes`.
   Read-only, and not a malware scanner. Not noticed, by design or for lack of admin rights: a script whose
@@ -205,7 +205,8 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   schedule changes, removals. A check that fails shows on the page only. Commands are saved with
   secret-looking values masked by name, and both files are 0600.
 - **GitHub's check** (2026-12-29): it failed twice on PR 27 without starting ("not acquired by Runner", no
-  free `macos-latest` machine). The same steps passed on a clean clone here, so Mario OK'd the merge. If it
+  free `macos-latest` machine). The same steps passed on a clean clone here, so Mario OK'd the merge. PR 35's
+  check sat in the queue for over 10 minutes the same day, and Mario OK'd that merge on the local checks too. If it
   keeps happening, rerun it, or look at another runner.
 - **Code standards** (2026-12-24, branch `claude/standards`): formatting, lint, GitHub checks and the failure fixes above, in one
   PR. Dependencies are up to date (2026-12-24). Still lint warnings: five big page components, and a few React refactoring hints.
