@@ -72,7 +72,7 @@ live scan and notes.
 | `basecamp dotfiles schedule` | Save and push every night at 03:00 (launchd) |
 | `basecamp projects [-pretty]` | Check the git repos in your project folders (see Projects below) |
 | `basecamp board [-pretty]` | Group your projects by whose move is next, from your own notes (see Board below) |
-| `basecamp jobs` | Check scheduled jobs and backups into `~/.basecamp/jobs.json` ([docs/jobs.md](docs/jobs.md)), and note what changed on the Mac (see Changes below) |
+| `basecamp jobs` | Check scheduled jobs and backups into `~/.basecamp/jobs.json` ([docs/jobs.md](docs/jobs.md)), and note what changed on the Mac and which devices are on the network (see Changes and Devices below) |
 
 ## Server API
 
@@ -90,6 +90,7 @@ live scan and notes.
 | `GET /api/jobs/status` | One green/red answer for Springboard, CORS open |
 | `GET /api/watch` | The Changes page: protections, and the changes to review |
 | `POST /api/watch/accept`, `POST /api/watch/undo` | Accept changes, or take back the last accept (both need an `X-Basecamp` header) |
+| `GET` / `PATCH /api/devices` | The Devices page. `PATCH` `{"id", "name", "mine"}` names a device or marks it as yours (needs an `X-Basecamp` header) |
 
 ## Dashboard
 
@@ -111,6 +112,12 @@ live scan and notes.
   last accepted them, and FileVault, Gatekeeper, System Integrity Protection or the firewall being turned
   off. You get one notification per change. The first check accepts what is already there. It is
   read-only and doesn't detect or remove malware.
+- **Devices** (`/#devices`): everything seen on your home network, with its maker when known and when it
+  was first and last seen. Name the ones you recognize; you get one notification when something new joins.
+  Every 15 minutes it sends one byte to each home address, then reads the Mac's own neighbor list. It
+  can't see what a device does or block it. Makers come from the public IEEE list (3.9 MB, downloaded
+  whole every 90 days), so no address leaves the Mac. macOS has to allow basecamp under System Settings >
+  Privacy & Security > Local Network. A phone that changes its private address shows up as new.
 - **Projects** (`/#projects`): every git repo in your project folders, and the work in it that
   exists only on this Mac: uncommitted changes (in the checkout or any worktree), commits on no
   remote, repos with no remote, folders not in git. It also lists what to tidy (merged branches,
