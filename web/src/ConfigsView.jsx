@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, CloudUpload, RefreshCw } from "lucide-react";
-import { Alert, Badge, ICON, ICON_SM, SearchField, clickable } from "./components";
+import { Alert, Badge, ICON, ICON_SM, PageHead, SearchField, Section, clickable } from "./components";
 import { matchTerms } from "./health";
 
 // Configs tab: what basecamp keeps saved in the private dotfiles repo.
@@ -174,12 +174,16 @@ export default function ConfigsView() {
 
   if (error && !status) {
     return (
-      <div className="slide-in page" style={{ maxWidth: "50rem", marginLeft: 0 }}>
-        <h1 className="page-title">Configs</h1>
-        <p className="page-sub" style={{ marginBottom: "1.5rem" }}>
-          The Configs tab talks to <code>basecamp serve</code>, which is not reachable ({error}). The same
-          status is on the command line:
-        </p>
+      <div className="slide-in page">
+        <PageHead
+          title="Configs"
+          sub={
+            <>
+              The Configs page talks to <code>basecamp serve</code>, which is not reachable ({error}). The
+              same status is on the command line:
+            </>
+          }
+        />
         <pre className="code">{`basecamp dotfiles status
 basecamp dotfiles diff
 basecamp dotfiles save --push`}</pre>
@@ -187,42 +191,42 @@ basecamp dotfiles save --push`}</pre>
     );
   }
 
+  const repo = status?.remote?.replace(/^.*github\.com[:/]/, "").replace(/\.git$/, "");
   const canSave = status?.initialized && (pending > 0 || status?.unpushed > 0);
 
   return (
     <div className="slide-in page">
-      <div className="page-head wrap">
-        <div>
-          <h1 className="page-title">Configs</h1>
-          <p className="page-sub">
-            Saved to{" "}
-            {status?.remote ? (
-              <span className="mono tiny">
-                {status.remote.replace(/^.*github\.com[:/]/, "").replace(/\.git$/, "")}
-              </span>
-            ) : (
-              "a local repo"
+      <PageHead
+        title="Configs"
+        sub={
+          status ? (
+            <>
+              Last save {timeAgo(status.lastSave)} · to{" "}
+              {repo ? <span className="mono tiny">{repo}</span> : "a local repo"}
+            </>
+          ) : (
+            "Checking your configs…"
+          )
+        }
+        actions={
+          <>
+            {/* Save is the one primary action, shown only when there's something to save */}
+            {canSave && (
+              <button className="btn btn-primary interactive" onClick={save} aria-busy={saving}>
+                <CloudUpload {...ICON} />
+                {pending > 0
+                  ? `Save ${pending} file${pending === 1 ? "" : "s"}${status?.remote ? " and push" : ""}`
+                  : `Push ${status.unpushed} save${status.unpushed === 1 ? "" : "s"}`}
+              </button>
             )}
-            . Last save {timeAgo(status?.lastSave)}.
-          </p>
-        </div>
-        <div className="button-row" style={{ alignItems: "center" }}>
-          {/* Save is the one primary action, shown only when there's something to save */}
-          {canSave && (
-            <button className="btn btn-primary interactive" onClick={save} aria-busy={saving}>
-              <CloudUpload {...ICON} />
-              {pending > 0
-                ? `Save ${pending} file${pending === 1 ? "" : "s"}${status?.remote ? " and push" : ""}`
-                : `Push ${status.unpushed} save${status.unpushed === 1 ? "" : "s"}`}
+            {/* Keeps its label while checking (dimmed), so the buttons don't shift */}
+            <button className="btn interactive" onClick={load} aria-busy={loading}>
+              <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
+              Check again
             </button>
-          )}
-          {/* Keeps its label while checking (dimmed), so the buttons don't shift */}
-          <button className="btn interactive" onClick={load} aria-busy={loading}>
-            <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
-            Check again
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {!status?.initialized && status && (
         <Alert tone="warning">
@@ -259,7 +263,7 @@ basecamp dotfiles save --push`}</pre>
         </span>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+      <div className="cl-col">
         {groups.length === 0 && (
           <div className="card empty">
             {!status
@@ -272,21 +276,16 @@ basecamp dotfiles save --push`}</pre>
           </div>
         )}
         {groups.map((g) => (
-          <section key={g.name}>
-            <h2 className="eyebrow" style={{ marginBottom: "0.5rem" }}>
-              {g.name}
-            </h2>
-            <div className="card" style={{ overflow: "hidden" }}>
-              {g.files.map((f) => (
-                <FileRow
-                  key={f.repoPath}
-                  f={f}
-                  open={Boolean(openRows[f.repoPath])}
-                  onToggle={() => setOpenRows((o) => ({ ...o, [f.repoPath]: !o[f.repoPath] }))}
-                />
-              ))}
-            </div>
-          </section>
+          <Section key={g.name} title={g.name} count={g.files.length}>
+            {g.files.map((f) => (
+              <FileRow
+                key={f.repoPath}
+                f={f}
+                open={Boolean(openRows[f.repoPath])}
+                onToggle={() => setOpenRows((o) => ({ ...o, [f.repoPath]: !o[f.repoPath] }))}
+              />
+            ))}
+          </Section>
         ))}
       </div>
     </div>

@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
-import { Badge, CategoryIcon, ICON } from "./components";
+import { Badge, CategoryIcon, ICON, PageHead } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { jobsCount, jobsStale } from "./JobsView";
 import { projectsCount } from "./ProjectsView";
@@ -31,7 +31,8 @@ export default function Overview({ meta, jobs, projects, claude, go }) {
   const folders = projects.data?.projects || [];
   const tidy = folders.filter((p) => p.status === "tidy").length;
   const backup = claude.data?.backup;
-  const machine = [meta.hostname, meta.os, meta.chip, meta.memory].filter(Boolean);
+  const scanned = `Scanned ${timeAgo(meta.lastScan)}`;
+  const machine = [meta.hostname, meta.os, meta.chip, meta.memory, scanned].filter(Boolean);
   const jobStatus = jobsStale(jobs.data)
     ? { tone: "warning", text: "Report out of date" }
     : flagged
@@ -58,17 +59,16 @@ export default function Overview({ meta, jobs, projects, claude, go }) {
 
   return (
     <>
-      <div className="page-head wrap">
-        <div>
-          <h1 className="page-title">Overview</h1>
-          <p className="page-sub machine-info">
+      <PageHead
+        title="Overview"
+        sub={
+          <div className="machine-info">
             {machine.map((part, i) => (
               <span key={i}>{part}</span>
             ))}
-          </p>
-        </div>
-        <span className="weak tiny">Inventory scanned {timeAgo(meta.lastScan)}</span>
-      </div>
+          </div>
+        }
+      />
       <section className="reports" aria-label="Latest checks">
         <Report
           id="jobs"

@@ -352,13 +352,48 @@ export function PlaybookActions({ script, hostname }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000); // Safari cancels the download if it's revoked at once
   };
   return (
-    <div className="button-row" style={{ marginBottom: "1.5rem" }}>
+    <>
       <CopyButton text={script} label="Copy script" />
       <button className="btn interactive" onClick={download}>
         <Download {...ICON} />
         Download script
       </button>
+    </>
+  );
+}
+
+/**
+ * The top of every page: the title at the page's left edge, one short line under it, and what the page
+ * can do on the right (under the title on phones). `aside` is something small that stays beside the title.
+ */
+export function PageHead({ title, sub, aside, actions }) {
+  return (
+    <div className="page-head">
+      <div className="page-head-text">
+        <h1 className="page-title">{title}</h1>
+        {sub && <div className="page-sub">{sub}</div>}
+      </div>
+      {aside}
+      {actions && <div className="page-actions button-row">{actions}</div>}
     </div>
+  );
+}
+
+/** A titled group: the heading and its count above one card. */
+export function Section({ title, sub, count, children }) {
+  return (
+    <section className="cl-section" aria-label={title}>
+      <div className="cl-section-head">
+        <h2 className="cl-h">
+          {title}
+          {count != null && <span className="weak"> · {count}</span>}
+        </h2>
+        {sub && <div className="weak tiny">{sub}</div>}
+      </div>
+      <div className="card" style={{ overflow: "hidden" }}>
+        {children}
+      </div>
+    </section>
   );
 }
 

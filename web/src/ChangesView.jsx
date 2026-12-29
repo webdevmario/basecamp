@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Alert, Badge } from "./components";
-import { Section } from "./ClaudeView";
+import { Alert, Badge, PageHead, Section } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { useReport } from "./useReport";
 
@@ -78,7 +77,7 @@ const post = async (path, body) => {
 function ChangeRow({ c, accepted, canUndo, busy, onAccept, onUndo }) {
   const protection = PROTECTIONS[c.id.replace("protection:", "")];
   return (
-    <div className="cl-grid row">
+    <div className="cl-grid chg-grid row">
       <div className="a-name">
         <div style={{ overflowWrap: "anywhere" }}>{c.name}</div>
         <div className="weak tiny">{changeTitle(c)}</div>
@@ -170,28 +169,26 @@ export default function ChangesView({ changes, now = Date.now() }) {
   const stale = data && now - Date.parse(data.checkedAt) > STALE_MS;
 
   return (
-    <div className="slide-in page" style={{ maxWidth: "64rem", marginLeft: 0 }}>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Changes</h1>
-          {data && (
-            <p className="page-sub">
-              Checked {timeAgo(data.checkedAt)} · {data.startup} startup items · {data.profiles} configuration{" "}
-              {data.profiles === 1 ? "profile" : "profiles"}
-            </p>
-          )}
-        </div>
-        {rows.length > 1 && (
-          <button
-            className="btn btn-primary interactive"
-            style={{ flexShrink: 0, whiteSpace: "nowrap", visibility: pending.length ? undefined : "hidden" }}
-            aria-busy={busy}
-            onClick={() => accept(pending)}
-          >
-            Accept all
-          </button>
-        )}
-      </div>
+    <div className="slide-in page">
+      <PageHead
+        title="Changes"
+        sub={
+          data &&
+          `Checked ${timeAgo(data.checkedAt)} · ${data.startup} startup items · ${data.profiles} configuration ${data.profiles === 1 ? "profile" : "profiles"}`
+        }
+        actions={
+          rows.length > 1 && (
+            <button
+              className="btn btn-primary interactive"
+              style={{ visibility: pending.length ? undefined : "hidden" }}
+              aria-busy={busy}
+              onClick={() => accept(pending)}
+            >
+              Accept all
+            </button>
+          )
+        }
+      />
       {error && <Alert tone={data ? "error" : "information"}>{error}</Alert>}
       {failed && <Alert tone="error">{failed}</Alert>}
       {stale && (
@@ -222,7 +219,7 @@ export default function ChangesView({ changes, now = Date.now() }) {
             {data.protections.map((p) => {
               const s = STATUS[p.status] || STATUS.unknown;
               return (
-                <div key={p.id} className="cl-grid row">
+                <div key={p.id} className="cl-grid chg-grid row">
                   <div className="a-name">{p.name}</div>
                   <div style={{ gridArea: "status" }}>
                     <Badge tone={s.tone}>{s.label}</Badge>

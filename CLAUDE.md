@@ -19,7 +19,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
   Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public list of makers),
   `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_http.go` (`/api/devices`).
-- `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
+- `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (PageHead, Section, Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
   `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page), `ChangesView.jsx` (Changes page), `DevicesView.jsx` (Devices page),
@@ -167,6 +167,11 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   (HTML text over the SVG, so it can't shrink).
 - Size everything in rem, never px, so it grows with the root: 16px on phones and laptops, 17px
   from 1280px wide, 18px from 1600px. Only hairlines stay px.
+- One layout for every screen (2026-12-29, Mario: "some screens lock into middle and some don't"): `.page` sets the
+  width (96rem, centred) and no page overrides it. Every page starts with `<PageHead>`: title, one short line
+  ("Checked 5 min ago · ..."), buttons on the right (under the title on phones, or when they don't fit).
+  Groups are `<Section>`: heading and count above one card, 32px between groups. Lists with the same parts in
+  every row get columns with a header row (`.dev-grid`), not stacked lines.
 - Every target is at least 48px (`--tap`). Buttons: `.btn` (secondary), `.btn-primary` (one per
   screen at most), `.btn-tertiary`; all get `.interactive` for the hover and press state layers.
   Focus rings come from `:focus-visible` in `styles.css`; don't remove outlines.
@@ -190,6 +195,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-29)
 
+- **One layout for every screen** (2026-12-29, branch `layout-consistency`): Mario kept the `practical` look and asked
+  for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
+  Yours with columns. After merge: deploy with `scripts/install-service.sh`, then check the live pages.
 - **App icon and permissions** (done 2026-12-29, PRs 32 and 33, live): basecamp is signed and installed as a
   small app, so System Settings shows one entry with its icon, and a reinstall doesn't ask for Documents or
   Local Network again (checked with two different builds). The certificate runs out in November 2027; expect to renew it

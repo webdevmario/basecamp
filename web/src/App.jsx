@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { Menu, RefreshCw, X } from "lucide-react";
-import { Alert, Badge, CategoryIcon, ICON, PlaybookActions, useEscape } from "./components";
+import { Alert, Badge, CategoryIcon, ICON, PageHead, PlaybookActions, useEscape } from "./components";
 import { assessCategory, globalHealth, readScan } from "./health";
 import Overview from "./Overview";
 import Inventory from "./Inventory";
@@ -306,11 +306,11 @@ export default function App() {
         ) : view === "configs" ? (
           <ConfigsView />
         ) : error ? (
-          <div className="page" style={{ maxWidth: "44rem", marginLeft: 0 }}>
-            <h1 className="page-title">No scan yet</h1>
-            <p className="page-sub" style={{ marginBottom: "1.5rem" }}>
-              basecamp needs one scan of this Mac before it can show anything. It takes about a minute.
-            </p>
+          <div className="page">
+            <PageHead
+              title="No scan yet"
+              sub="basecamp needs one scan of this Mac before it can show anything. It takes about a minute."
+            />
             <button className="btn btn-primary interactive" onClick={runScan} aria-busy={scanning}>
               <RefreshCw {...ICON} className={scanning ? "spin" : undefined} />
               Run first scan
@@ -324,23 +324,18 @@ go build -o basecamp .
 ./basecamp serve`}</pre>
           </div>
         ) : view === "playbook" ? (
-          <div className="slide-in page" style={{ maxWidth: "64rem", marginLeft: 0 }}>
-            <div className="page-head">
-              <div>
-                <h1 className="page-title">Setup playbook</h1>
-                <p className="page-sub">
-                  A bash script that sets up a new Mac like this one, generated from the last scan. Items
-                  marked for review are left out.
-                </p>
-              </div>
-            </div>
-            <PlaybookActions script={playbook} hostname={data.meta.hostname} />
+          <div className="slide-in page">
+            <PageHead
+              title="Setup playbook"
+              sub="Sets up a new Mac like this one. Items marked for review are left out."
+              actions={<PlaybookActions script={playbook} hostname={data.meta.hostname} />}
+            />
             <pre className="code" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
               {playbook}
             </pre>
           </div>
         ) : (
-          <div key={view} className="slide-in page inventory-page">
+          <div key={view} className="slide-in page">
             {!cat && <Overview meta={data.meta} jobs={jobs} projects={projects} claude={claude} go={go} />}
             <Inventory
               categories={data.categories}

@@ -269,10 +269,11 @@ svg {
   display: none;
 }
 
-/* The page column: room at the sides, and no wider than reads well on a 5K screen. */
+/* The page column, the same on every screen: room at the sides, and no wider than reads well on a 5K
+   screen. Don't set a width on one page: that's what made the screens jump around. */
 .page {
   padding: 2rem 2.5rem 4rem;
-  max-width: 112rem;
+  max-width: 96rem;
   margin: 0 auto;
 }
 .page-head {
@@ -282,8 +283,17 @@ svg {
   gap: 1.5rem;
   margin-bottom: 1.5rem;
 }
-.page-head > :first-child {
+.page-head-text {
+  flex: 1 1 16rem;
   min-width: 0;
+}
+/* Buttons that don't fit beside the title go under it */
+.page-head:has(.page-actions) {
+  flex-wrap: wrap;
+  row-gap: 1rem;
+}
+.page-actions {
+  flex-shrink: 0;
 }
 
 .card {
@@ -375,14 +385,6 @@ svg {
 .page {
   overflow-wrap: anywhere;
 }
-.inventory-page {
-  max-width: 88rem;
-}
-.section-title {
-  font-size: var(--text-h3);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
 .reports {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -401,8 +403,7 @@ svg {
 .report-title,
 .category-result,
 .version-link,
-.category-link,
-.inventory-head {
+.category-link {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -435,7 +436,11 @@ svg {
   color: var(--text-brand);
 }
 .inventory-head {
-  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 0.75rem;
 }
 .inventory-tools {
   display: flex;
@@ -510,10 +515,7 @@ svg {
   outline-offset: -3px;
 }
 .result-group {
-  margin-bottom: 1.5rem;
-}
-.result-group h2 {
-  margin-bottom: 0.75rem;
+  margin-bottom: 2rem;
 }
 .inventory-list {
   overflow: hidden;
@@ -642,9 +644,6 @@ svg {
   }
   .reports {
     margin-bottom: 1.5rem;
-  }
-  .page-head.wrap {
-    row-gap: 0.5rem;
   }
 }
 
@@ -931,17 +930,21 @@ pre.code {
 .cl-cols {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 1.5rem;
+  gap: 2rem 1.5rem;
   align-items: start;
 }
+/* Titled groups: 32 between groups, 12 between a heading and its card, on every page */
 .cl-col {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 2rem;
   min-width: 0;
 }
+.page > .cl-section {
+  margin-bottom: 2rem;
+}
 .cl-section-head {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 .cl-h {
   font-size: var(--text-h4);
@@ -961,6 +964,60 @@ pre.code {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 0.75rem;
+}
+/* Changes: the same parts in three columns when there's room, so every row lines up */
+@media (min-width: 960px) {
+  .chg-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 7.5rem;
+    grid-template-areas: "name info status";
+  }
+  .chg-grid .a-name {
+    display: block;
+  }
+  .chg-grid .btn {
+    width: 100%;
+  }
+}
+/* Devices: device | status | address | first seen | button */
+.dev-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 12rem minmax(0, 1fr) 8.5rem 7rem;
+  grid-template-areas: "name status addr seen act";
+  gap: 1rem;
+  align-items: center;
+}
+.a-addr {
+  grid-area: addr;
+  min-width: 0;
+}
+.a-seen {
+  grid-area: seen;
+}
+.a-act {
+  grid-area: act;
+}
+/* The column heading says it on wide screens */
+@media (min-width: 1200px) {
+  .dev-label {
+    display: none;
+  }
+}
+@media (max-width: 1199px) {
+  .dev-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 7rem;
+    grid-template-areas: "name status act" "addr seen act";
+    gap: 0.25rem 1rem;
+  }
+  .dev-grid.grid-head {
+    display: none;
+  }
+}
+@media (max-width: 959px) {
+  .dev-grid {
+    grid-template-columns: minmax(0, 1fr) 7rem;
+    grid-template-areas: "name act" "status status" "addr addr" "seen seen";
+    gap: 0.25rem 1rem;
+  }
 }
 .clamp-2 {
   display: -webkit-box;
@@ -1095,6 +1152,7 @@ pre.code {
   grid-template-columns: minmax(0, min(15rem, 40%)) minmax(0, 1fr);
   row-gap: 0.5rem;
   align-items: center;
+  padding: 1rem 1.5rem;
 }
 .backups-grid {
   display: grid;
@@ -1198,9 +1256,6 @@ pre.code {
   .page {
     padding: 1.5rem 1rem 3rem;
   }
-  .page-head.wrap {
-    flex-wrap: wrap;
-  }
   .proj-grid {
     grid-template-columns: minmax(0, 1fr) auto var(--tap);
     grid-template-areas: "name name note" "badge last note" "info info info";
@@ -1245,10 +1300,12 @@ pre.code {
   .report .badge {
     max-width: 8.25rem;
   }
-  .machine-info span:first-child {
+  .machine-info span:first-child,
+  .machine-info span:last-child {
     flex-basis: 100%;
   }
-  .machine-info span:nth-child(2)::before {
+  .machine-info span:nth-child(2)::before,
+  .machine-info span:last-child::before {
     display: none;
   }
   .btn {
@@ -1303,8 +1360,9 @@ pre.code {
   .page {
     padding: 1.5rem 1rem 3rem;
   }
-  .page-head.wrap {
-    flex-wrap: wrap;
+  /* On phones they always do, so no page has them beside the title and another below it */
+  .page-actions {
+    flex-basis: 100%;
   }
   .strip {
     padding: 0.75rem 1rem;
@@ -1387,6 +1445,7 @@ pre.code {
   .timeline-grid {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 0.25rem;
+    padding: 1rem;
   }
   .timeline-grid .ellipsis {
     margin-top: 0.5rem;
@@ -1396,9 +1455,6 @@ pre.code {
   }
   .timeline-grid [role="img"] {
     height: 1.5rem;
-  }
-  .inventory-head {
-    gap: 0.625rem;
   }
   .backups-grid {
     grid-template-columns: 1fr;

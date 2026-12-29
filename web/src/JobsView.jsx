@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Clock, Play, RefreshCw, TriangleAlert } from "lucide-react";
-import { Alert, Badge, ICON, ICON_SM, SearchField, clickable } from "./components";
+import { Alert, Badge, ICON, ICON_SM, PageHead, SearchField, Section, clickable } from "./components";
 import { matchTerms } from "./health";
 import { useReport } from "./useReport";
 
@@ -150,24 +150,10 @@ function NightTimeline({ jobs }) {
   for (let m = start; m <= end; m += 30) ticks.push(m);
 
   return (
-    <section
-      className="card"
-      style={{ padding: "1rem 1.5rem", marginBottom: "1.5rem" }}
-      aria-label="Last night's runs"
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "0.5rem 1rem",
-          marginBottom: "0.75rem",
-        }}
-      >
-        <h2 className="eyebrow">
-          Last night, {fmtHM(start)} to {fmtHM(end)}
-        </h2>
-        <span className="weak tiny" style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
+    <Section
+      title={`Last night, ${fmtHM(start)} to ${fmtHM(end)}`}
+      sub={
+        <span style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
           <span>
             <span
               style={{
@@ -196,7 +182,8 @@ function NightTimeline({ jobs }) {
             ran
           </span>
         </span>
-      </div>
+      }
+    >
       <div className="timeline-grid">
         <div className="time-axis mono weak tiny">
           <span>{fmtHM(start)}</span>
@@ -290,7 +277,7 @@ function NightTimeline({ jobs }) {
           );
         })}
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -544,13 +531,15 @@ export default function JobsView({ jobs }) {
 
   if (!data) {
     return (
-      <div className="page" style={{ maxWidth: "50rem", marginLeft: 0 }}>
-        <h1 className="page-title">Jobs</h1>
-        <p className="page-sub" style={{ marginBottom: "1rem" }}>
-          {loading
-            ? "Loading jobs…"
-            : `${error}. Run the check once, or install the 15-minute job with scripts/install-service.sh:`}
-        </p>
+      <div className="page">
+        <PageHead
+          title="Jobs"
+          sub={
+            loading
+              ? "Loading jobs…"
+              : `${error}. Run the check once, or install the 15-minute job with scripts/install-service.sh:`
+          }
+        />
         {!loading && <pre className="code">{"cd cli && go build -o basecamp . && ./basecamp jobs"}</pre>}
       </div>
     );
@@ -586,20 +575,17 @@ export default function JobsView({ jobs }) {
 
   return (
     <div className="slide-in page">
-      <div className="page-head wrap">
-        <div>
-          <h1 className="page-title">Jobs</h1>
-          <p className="page-sub">
-            Scheduled LaunchAgents on {data.host}, checked every 15 minutes. Last check{" "}
-            {ago(data.generatedAt)}.
-          </p>
-        </div>
-        {/* Keeps its label while loading (dimmed), so the header doesn't shift */}
-        <button className="btn interactive" onClick={reload} aria-busy={loading}>
-          <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
-          Reload jobs
-        </button>
-      </div>
+      <PageHead
+        title="Jobs"
+        sub={`Checked ${ago(data.generatedAt)} · every 15 minutes`}
+        /* Keeps its label while loading (dimmed), so the header doesn't shift */
+        actions={
+          <button className="btn interactive" onClick={reload} aria-busy={loading}>
+            <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
+            Reload jobs
+          </button>
+        }
+      />
 
       {error && <Alert tone="error">Reload failed ({error}). Showing the previous report.</Alert>}
       {stale && (
@@ -641,48 +627,47 @@ export default function JobsView({ jobs }) {
       </div>
 
       {(otherGaps.length > 0 || tmpLabels.length > 0) && (
-        <section className="card" style={{ padding: "1rem 1.5rem", marginBottom: "1.5rem" }}>
-          <h2 className="eyebrow" style={{ marginBottom: "0.25rem" }}>
-            Gaps
-          </h2>
-          {otherGaps.map((f, i) => (
-            <div
-              key={i}
-              style={{
-                display: "flex",
-                gap: "0.75rem",
-                padding: "0.5rem 0",
-                color: "var(--text-weak)",
-                borderTop: i ? "1px solid var(--stroke-weak)" : "none",
-              }}
-            >
-              <TriangleAlert
-                {...ICON}
-                color={f.level === "error" ? "var(--text-error)" : "var(--text-warning)"}
-                style={{ marginTop: "0.125rem" }}
-              />
-              <span>
-                <span className="mono tiny">{f.label}</span>: {f.text}
-              </span>
-            </div>
-          ))}
-          {tmpLabels.length > 0 && (
-            <div
-              style={{
-                display: "flex",
-                gap: "0.75rem",
-                padding: "0.5rem 0",
-                color: "var(--text-weak)",
-                borderTop: otherGaps.length ? "1px solid var(--stroke-weak)" : "none",
-              }}
-            >
-              <TriangleAlert {...ICON} color="var(--text-warning)" style={{ marginTop: "0.125rem" }} />
-              <span>
-                Logging to /tmp (lost on reboot): <span className="mono tiny">{tmpLabels.join(", ")}</span>
-              </span>
-            </div>
-          )}
-        </section>
+        <Section title="Gaps" count={otherGaps.length + tmpLabels.length}>
+          <div style={{ padding: "0.5rem 1.5rem" }}>
+            {otherGaps.map((f, i) => (
+              <div
+                key={i}
+                style={{
+                  display: "flex",
+                  gap: "0.75rem",
+                  padding: "0.5rem 0",
+                  color: "var(--text-weak)",
+                  borderTop: i ? "1px solid var(--stroke-weak)" : "none",
+                }}
+              >
+                <TriangleAlert
+                  {...ICON}
+                  color={f.level === "error" ? "var(--text-error)" : "var(--text-warning)"}
+                  style={{ marginTop: "0.125rem" }}
+                />
+                <span>
+                  <span className="mono tiny">{f.label}</span>: {f.text}
+                </span>
+              </div>
+            ))}
+            {tmpLabels.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.75rem",
+                  padding: "0.5rem 0",
+                  color: "var(--text-weak)",
+                  borderTop: otherGaps.length ? "1px solid var(--stroke-weak)" : "none",
+                }}
+              >
+                <TriangleAlert {...ICON} color="var(--text-warning)" style={{ marginTop: "0.125rem" }} />
+                <span>
+                  Logging to /tmp (lost on reboot): <span className="mono tiny">{tmpLabels.join(", ")}</span>
+                </span>
+              </div>
+            )}
+          </div>
+        </Section>
       )}
 
       <div className="inventory-tools">
@@ -698,88 +683,87 @@ export default function JobsView({ jobs }) {
           {all.length} jobs
         </span>
       </div>
-      {!filtering && <NightTimeline jobs={scheduled} />}
-      {filtering && !shown.length && <div className="empty">No matching jobs. Try clearing the filters.</div>}
-      {[
-        ["Scheduled jobs", scheduled],
-        ["Always-on services", services],
-        ["Other jobs", other],
-      ].map(
-        ([title, rows]) =>
-          rows.length > 0 && (
-            <section className="result-group" key={title} aria-label={title}>
-              <h2 className="cl-h">
-                {title} <span className="weak">· {rows.length}</span>
-              </h2>
-              <div className="card" style={{ overflow: "hidden" }}>
+      <div className="cl-col">
+        {!filtering && <NightTimeline jobs={scheduled} />}
+        {filtering && !shown.length && (
+          <div className="empty">No matching jobs. Try clearing the filters.</div>
+        )}
+        {[
+          ["Scheduled jobs", scheduled],
+          ["Always-on services", services],
+          ["Other jobs", other],
+        ].map(
+          ([title, rows]) =>
+            rows.length > 0 && (
+              <Section key={title} title={title} count={rows.length}>
                 {listHead}
                 {rows.map((j) => (
                   <JobRow key={j.label} job={j} open={!!open[j.label]} onToggle={() => toggle(j.label)} />
                 ))}
+              </Section>
+            ),
+        )}
+
+        {!filtering && data.thirdParty?.length > 0 && (
+          <section>
+            <button
+              className="btn btn-tertiary interactive"
+              onClick={() => setShowThirdParty((v) => !v)}
+              aria-expanded={showThirdParty}
+              style={{ paddingLeft: 0, textDecoration: "none", fontSize: "var(--text-small)" }}
+            >
+              {showThirdParty ? <ChevronDown {...ICON} /> : <ChevronRight {...ICON} />}Third-party agents (
+              {data.thirdParty.length})
+            </button>
+            {showThirdParty && (
+              <div className="card" style={{ padding: "0.5rem 1.5rem", marginTop: "0.5rem" }}>
+                {data.thirdParty.map((t) => (
+                  <div
+                    key={t.label}
+                    className="tiny"
+                    style={{
+                      display: "flex",
+                      gap: "1rem",
+                      padding: "0.5rem 0",
+                      color: "var(--text-weak)",
+                      alignItems: "center",
+                    }}
+                  >
+                    <span className="mono" style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+                      {t.label}
+                    </span>
+                    <span>{t.kind}</span>
+                    <span style={{ width: "7rem" }}>
+                      {t.loaded ? (
+                        <Badge tone="success">loaded</Badge>
+                      ) : (
+                        <Badge tone="neutral" icon={null}>
+                          not loaded
+                        </Badge>
+                      )}
+                    </span>
+                  </div>
+                ))}
               </div>
-            </section>
-          ),
-      )}
+            )}
+          </section>
+        )}
 
-      {!filtering && data.thirdParty?.length > 0 && (
-        <section style={{ marginBottom: "1.5rem" }}>
-          <button
-            className="btn btn-tertiary interactive"
-            onClick={() => setShowThirdParty((v) => !v)}
-            aria-expanded={showThirdParty}
-            style={{ paddingLeft: 0, textDecoration: "none", fontSize: "var(--text-small)" }}
-          >
-            {showThirdParty ? <ChevronDown {...ICON} /> : <ChevronRight {...ICON} />}Third-party agents (
-            {data.thirdParty.length})
-          </button>
-          {showThirdParty && (
-            <div className="card" style={{ padding: "0.5rem 1.5rem", marginTop: "0.5rem" }}>
-              {data.thirdParty.map((t) => (
-                <div
-                  key={t.label}
-                  className="tiny"
-                  style={{
-                    display: "flex",
-                    gap: "1rem",
-                    padding: "0.5rem 0",
-                    color: "var(--text-weak)",
-                    alignItems: "center",
-                  }}
-                >
-                  <span className="mono" style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-                    {t.label}
-                  </span>
-                  <span>{t.kind}</span>
-                  <span style={{ width: "7rem" }}>
-                    {t.loaded ? (
-                      <Badge tone="success">loaded</Badge>
-                    ) : (
-                      <Badge tone="neutral" icon={null}>
-                        not loaded
-                      </Badge>
-                    )}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      <details>
-        <summary className="job-help interactive">Job status files</summary>
-        <p className="weak tiny" style={{ lineHeight: 1.6, maxWidth: "65ch" }}>
-          A job can say what it did by writing{" "}
-          <code>{"~/Library/Application Support/jobs/<label>.json"}</code> with <code>ok</code>,{" "}
-          <code>started</code>, <code>finished</code> and <code>summary</code> (see the README).
-          {data.wantsStatusFile?.length > 0 && (
-            <>
-              {" "}
-              None of these do yet: <span className="mono">{data.wantsStatusFile.join(", ")}</span>.
-            </>
-          )}
-        </p>
-      </details>
+        <details>
+          <summary className="job-help interactive">Job status files</summary>
+          <p className="weak tiny" style={{ lineHeight: 1.6, maxWidth: "65ch" }}>
+            A job can say what it did by writing{" "}
+            <code>{"~/Library/Application Support/jobs/<label>.json"}</code> with <code>ok</code>,{" "}
+            <code>started</code>, <code>finished</code> and <code>summary</code> (see the README).
+            {data.wantsStatusFile?.length > 0 && (
+              <>
+                {" "}
+                None of these do yet: <span className="mono">{data.wantsStatusFile.join(", ")}</span>.
+              </>
+            )}
+          </p>
+        </details>
+      </div>
     </div>
   );
 }
