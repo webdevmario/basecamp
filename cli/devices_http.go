@@ -34,6 +34,8 @@ type Device struct {
 	MAC       string `json:"mac"`
 	IP        string `json:"ip"`
 	Maker     string `json:"maker"`
+	Called    string `json:"called"` // the name it gives itself
+	Page      bool   `json:"page"`   // it has a web page at its home address
 	Private   bool   `json:"private"`
 	Extender  bool   `json:"extender"` // on the network through a Wi-Fi extender; mac is empty when that hides it
 	FirstSeen string `json:"firstSeen"`
@@ -193,7 +195,7 @@ func devicesReport(snap devicesSnapshot, named devicesNamed) DevicesReport {
 	for id, s := range snap.Devices {
 		n := named.Devices[id]
 		d := Device{ID: id, Kind: "device", Name: n.Name, Mine: n.Mine, Connected: s.LastSeen == snap.CheckedAt,
-			MAC: s.MAC, IP: s.IP, Maker: s.Maker, Private: privateMAC(s.MAC), Extender: s.Extender != "",
+			MAC: s.MAC, IP: s.IP, Maker: s.Maker, Called: s.Called, Page: s.Page, Private: privateMAC(s.MAC), Extender: s.Extender != "",
 			FirstSeen: s.FirstSeen, LastSeen: s.LastSeen, Baseline: s.Baseline}
 		switch {
 		case id == thisMacID:

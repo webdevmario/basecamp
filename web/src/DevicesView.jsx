@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from "react";
-import { RefreshCw } from "lucide-react";
-import { Alert, Badge, ICON, Modal, PageHead, Section } from "./components";
+import { Fragment, useId, useRef, useState } from "react";
+import { ExternalLink, RefreshCw } from "lucide-react";
+import { Alert, Badge, ICON, ICON_SM, Modal, PageHead, Section } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { useReport } from "./useReport";
 
@@ -82,6 +82,7 @@ function DeviceRow({ d, now, onOpen }) {
   const name = deviceName(d);
   const about = [
     name !== `${d.maker} device` && d.maker,
+    !d.mine && d.called && `Calls itself ${d.called}`,
     !d.mine && d.private && "Hides its maker",
     d.extender && d.mac && "Through a Wi-Fi extender",
   ].filter(Boolean);
@@ -106,18 +107,38 @@ function DeviceRow({ d, now, onOpen }) {
         <span className="dev-label">First seen </span>
         {day(d.firstSeen)}
       </div>
-      <button
-        className="a-act btn interactive"
-        aria-label={`${d.mine ? "Rename" : "Name"} ${name}, ${d.ip}`}
-        onClick={onOpen}
-      >
-        {d.mine ? "Rename" : "Name"}
+      <button className="a-act btn interactive" aria-label={`Details for ${name}, ${d.ip}`} onClick={onOpen}>
+        Details
       </button>
     </div>
   );
 }
 
-export function DeviceDialog({ d, onClose, onSaved }) {
+/** What basecamp knows about a device, as [label, value]. What it hides says so; the rest is left out. */
+function deviceFacts(d, now) {
+  const maker = d.maker || (d.private && "Hidden, as on most phones, tablets and laptops");
+  const mac = d.mac ? <span className="mono">{d.mac}</span> : d.extender && "Hidden by your Wi-Fi extender";
+  return [
+    ["Status", d.connected ? "On now" : `Last seen ${timeAgo(d.lastSeen, now)}`],
+    ["Calls itself", d.called && <span className="mono">{d.called}</span>],
+    ["Maker", maker],
+    ["Home address", d.ip],
+    ["Hardware address", mac],
+    ["Connects through", d.extender && "A Wi-Fi extender"],
+    ["First seen", day(d.firstSeen)],
+    [
+      "Its own page",
+      d.page && (
+        <a className="tap-link" href={`http://${d.ip}`} target="_blank" rel="noreferrer">
+          Open {d.ip}
+          <ExternalLink {...ICON_SM} style={{ marginLeft: "0.25rem", verticalAlign: "-0.125rem" }} />
+        </a>
+      ),
+    ],
+  ].filter(([, value]) => value);
+}
+
+export function DeviceDialog({ d, now, onClose, onSaved }) {
   const [name, setName] = useState(d.name);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
@@ -145,20 +166,17 @@ export function DeviceDialog({ d, onClose, onSaved }) {
   };
 
   return (
-    <Modal
-      title={deviceName(d)}
-      subtitle={[d.maker, d.ip].filter(Boolean).join(" · ")}
-      onClose={onClose}
-      initialFocus={input}
-    >
+    <Modal title={deviceName(d)} onClose={onClose}>
       <form className="modal-body" onSubmit={submit}>
         {failed && <Alert tone="error">{failed}</Alert>}
-        {!d.mine && d.private && (
-          <p className="hint">It hides its maker, as most phones, tablets and laptops do.</p>
-        )}
-        {d.extender && !d.mac && (
-          <p className="hint">It’s behind a Wi-Fi extender, which hides its Wi-Fi address.</p>
-        )}
+        <dl className="kv-grid dev-facts">
+          {deviceFacts(d, now).map(([label, value]) => (
+            <Fragment key={label}>
+              <dt className="weak">{label}</dt>
+              <dd>{value}</dd>
+            </Fragment>
+          ))}
+        </dl>
         <label className="label" htmlFor={id}>
           Name
         </label>
@@ -274,6 +292,7 @@ export default function DevicesView({ devices, now = Date.now() }) {
         <DeviceDialog
           key={open.id}
           d={open}
+          now={now}
           onClose={() => setOpen(null)}
           onSaved={async (change) => {
             if (change.mine && !open.mine) setSaved((s) => [...s, open.id]);

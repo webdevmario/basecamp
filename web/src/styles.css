@@ -996,6 +996,14 @@ pre.code {
 .a-act {
   grid-area: act;
 }
+.kv-grid.dev-facts {
+  grid-template-columns: 9rem minmax(0, 1fr);
+  margin: 0 0 1.5rem;
+}
+.dev-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 /* The column heading says it on wide screens */
 @media (min-width: 1200px) {
   .dev-label {

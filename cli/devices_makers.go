@@ -13,18 +13,43 @@ import (
 	"time"
 )
 
-// The first half of a hardware address says who made the device. The IEEE publishes the list. It is
-// downloaded whole (about 4 MB) and searched here, so no address ever leaves this Mac.
+// The start of a hardware address says who made the device. The IEEE publishes the lists: most makers
+// have the first 6 digits, and small ones share those and have 7 or 9 of their own. They are
+// downloaded whole (about 6 MB) and searched here, so no address ever leaves this Mac.
+
+var makersURLs = []string{
+	"https://standards-oui.ieee.org/oui/oui.csv",
+	"https://standards-oui.ieee.org/oui28/mam.csv",
+	"https://standards-oui.ieee.org/oui36/oui36.csv",
+}
 
 const (
-	makersURL    = "https://standards-oui.ieee.org/oui/oui.csv"
+	// sharedMaker stands in the 6 digit list for addresses the IEEE divides between small makers.
+	sharedMaker  = "IEEE Registration Authority"
+	makersFile   = "makers-all.csv"
 	makersMaxAge = 90 * 24 * time.Hour
 	makersRetry  = 24 * time.Hour
 )
 
+// downloadMakers puts the lists in one file, one after the other.
 func downloadMakers() ([]byte, error) {
+	var all []byte
+	for _, url := range makersURLs {
+		list, err := downloadList(url)
+		if err == nil {
+			_, err = parseMakers(list)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", url, err)
+		}
+		all = append(append(all, bytes.TrimSpace(list)...), '\n')
+	}
+	return all, nil
+}
+
+func downloadList(url string) ([]byte, error) {
 	client := http.Client{Timeout: 45 * time.Second}
-	req, err := http.NewRequest("GET", makersURL, nil)
+	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +68,7 @@ func downloadMakers() ([]byte, error) {
 // addMakers fills in who made each device. The list is refreshed every 90 days; after a failed
 // download the old one stays in use and the next try is a day later.
 func addMakers(dataDir string, env devicesEnv, snap *devicesSnapshot) error {
-	path := filepath.Join(dataDir, "makers.csv")
+	path := filepath.Join(dataDir, makersFile)
 	var failed error
 	info, err := os.Stat(path)
 	stale := err != nil || env.Now.Sub(info.ModTime()) > makersMaxAge
@@ -57,12 +82,15 @@ func addMakers(dataDir string, env devicesEnv, snap *devicesSnapshot) error {
 		if err == nil {
 			err = writeFileMode(path, data, 0o600)
 		}
+		if err == nil {
+			os.Remove(filepath.Join(dataDir, "makers.csv")) // the download from before the small makers; usually gone
+		}
 		failed = err
 	}
 
 	var missing []string
 	for id, d := range snap.Devices {
-		if d.Maker == "" && d.MAC != "" && !privateMAC(d.MAC) {
+		if (d.Maker == "" || d.Maker == sharedMaker) && d.MAC != "" && !privateMAC(d.MAC) {
 			missing = append(missing, id)
 		}
 	}
@@ -82,10 +110,21 @@ func addMakers(dataDir string, env devicesEnv, snap *devicesSnapshot) error {
 	}
 	for _, id := range missing {
 		d := snap.Devices[id]
-		d.Maker = makers[strings.ToUpper(strings.ReplaceAll(d.MAC[:8], ":", ""))]
+		d.Maker = makerOf(makers, d.MAC)
 		snap.Devices[id] = d
 	}
 	return failed
+}
+
+// makerOf looks for the longest match, because the small makers' digits start with shared ones.
+func makerOf(makers map[string]string, mac string) string {
+	digits := strings.ToUpper(strings.ReplaceAll(mac, ":", ""))
+	for _, n := range []int{9, 7, 6} {
+		if maker := makers[digits[:min(n, len(digits))]]; maker != "" {
+			return maker
+		}
+	}
+	return ""
 }
 
 // parseMakers reads the IEEE's CSV into "A1B2C3" -> "Example".
@@ -106,7 +145,7 @@ func parseMakers(data []byte) (map[string]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(row) >= 3 && row[2] != "Private" {
+		if len(row) >= 3 && row[2] != "Private" && row[2] != sharedMaker {
 			makers[row[1]] = shortMaker(row[2])
 		}
 	}

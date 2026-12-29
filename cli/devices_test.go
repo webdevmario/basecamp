@@ -48,6 +48,7 @@ type fakeNetwork struct {
 	wakeErr   error
 	downloads int
 	makersErr error
+	details   map[string]deviceDetails // by home address
 	sendErr   error
 	start     func() error // what Check now starts
 }
@@ -59,6 +60,7 @@ func newFakeNetwork(t *testing.T) *fakeNetwork {
 		Network:   func() (homeNetwork, error) { return testHome, nil },
 		Neighbors: func() ([]neighbor, error, error) { return f.list, f.wakeErr, nil },
 		GetMakers: func() ([]byte, error) { f.downloads++; return []byte(makersCSV), f.makersErr },
+		LookUp:    func(netip.Addr, []string) map[string]deviceDetails { return f.details },
 	}
 	return f
 }
@@ -440,9 +442,82 @@ func TestMakersList(t *testing.T) {
 	f.env.GetMakers = func() ([]byte, error) { return []byte("<html>sorry</html>"), nil }
 	f.env.Now = f.env.Now.Add(makersMaxAge)
 	f.check()
-	data, err := os.ReadFile(filepath.Join(f.data, "makers.csv"))
+	data, err := os.ReadFile(filepath.Join(f.data, makersFile))
 	if err != nil || string(data) != makersCSV {
 		t.Errorf("a wrong answer must not replace the list: %q %v", data, err)
+	}
+}
+
+func TestSmallMakers(t *testing.T) {
+	f := newFakeNetwork(t)
+	f.check()
+	seenPath, _ := devicesPaths(f.data)
+	snap, err := loadWatchFile[devicesSnapshot](seenPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// How an install from before the small makers' lists looks: a fresh file of its own, and the shared name.
+	if err := os.Rename(filepath.Join(f.data, makersFile), filepath.Join(f.data, "makers.csv")); err != nil {
+		t.Fatal(err)
+	}
+	d := snap.Devices[idTV]
+	d.Maker, snap.MakersTried = sharedMaker, ""
+	snap.Devices[idTV] = d
+	if err := saveWatchFile(seenPath, snap); err != nil {
+		t.Fatal(err)
+	}
+	f.makersErr = errors.New("offline")
+	f.check()
+	if got := f.device(idTV).Maker; got != sharedMaker {
+		t.Errorf("after a failed download: %q", got)
+	}
+	f.env.Now = f.env.Now.Add(makersRetry)
+	f.env.GetMakers = func() ([]byte, error) {
+		return []byte("Registry,Assignment,Organization Name\nMA-L,00005E,IEEE Registration Authority\n" +
+			"Registry,Assignment,Organization Name\nMA-M,00005E0,Small Cameras Inc.\n" +
+			"Registry,Assignment,Organization Name\nMA-S,00005E111,Tiny Clocks Ltd\n"), nil
+	}
+	f.list = append(f.list, answered("10.0.0.21", "00:00:5e:11:10:21", false), answered("10.0.0.22", "00:00:5e:22:20:22", false))
+	f.check()
+	for id, want := range map[string]string{idTV: "Small Cameras", "00:00:5e:11:10:21": "Tiny Clocks", "00:00:5e:22:20:22": ""} {
+		if got := f.device(id).Maker; got != want {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
+	}
+}
+
+func TestDetails(t *testing.T) {
+	f := newFakeNetwork(t)
+	f.details = map[string]deviceDetails{"10.0.0.20": {Called: "Example-TV", Page: true}}
+	f.check()
+	if d := f.device(idTV); d.Called != "Example-TV" || !d.Page {
+		t.Errorf("got %+v", d)
+	}
+	f.details = nil // asleep: it is still on the network but answers nothing
+	f.check()
+	if d := f.device(idTV); d.Called != "Example-TV" || !d.Page {
+		t.Errorf("what it said before stays, got %+v", d)
+	}
+	// Someone else has its home address now, and what they say isn't the TV's.
+	f.details = map[string]deviceDetails{"10.0.0.20": {Called: "Phone"}}
+	f.list = []neighbor{router, mac, answered("10.0.0.20", idPhone, false)}
+	f.check()
+	if tv, phone := f.device(idTV), f.device(idPhone); tv.Called != "Example-TV" || phone.Called != "Phone" || phone.Page {
+		t.Errorf("TV %+v, phone %+v", tv, phone)
+	}
+}
+
+func TestCleanCalled(t *testing.T) {
+	for in, want := range map[string]string{
+		"Example-TV.local.":     "Example-TV",
+		"EX_CAM-1.example.net.": "EX_CAM-1",
+		"unknown00005e000020.":  "",
+		"bad\x1bname.local.":    "",
+		strings.Repeat("a", 65): "",
+	} {
+		if got := cleanCalled(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
 	}
 }
 
