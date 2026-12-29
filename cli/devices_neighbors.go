@@ -1,11 +1,17 @@
 package main
 
 import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
 	"net"
 	"net/netip"
+	"os"
+	"regexp"
 	"slices"
 	"strconv"
-	"syscall"
+	"strings"
 )
 
 // neighbor is one entry in the Mac's own list of devices it has talked to on the local network.
@@ -15,55 +21,62 @@ type neighbor struct {
 	Permanent bool             // one of this Mac's own addresses
 }
 
-// readNeighbors asks macOS for the list directly. `arp -an` shows the same list in Terminal, but
-// prints nothing, without an error, when basecamp starts it. macOS leaves the IPv4 entries out for a
-// program without the Local Network permission.
-func readNeighbors() ([]neighbor, error) {
-	//lint:ignore SA1019 the replacement is a separate module, and the CLI has no dependencies
-	rib, err := syscall.RouteRIB(syscall.NET_RT_FLAGS, syscall.RTF_LLINFO)
+// macOS shows its neighbor list to its own `arp`, but gives a signed basecamp, or an `arp` that
+// basecamp starts, an empty one, even with the Local Network permission on. So the background job's
+// shell runs `basecamp wake` and then `arp -an`, and hands what both print to `basecamp jobs`.
+
+// wakeFailed starts the line `basecamp wake` prints when nothing could be sent.
+const wakeFailed = "wake failed: "
+
+// runWake makes quiet devices show up in the neighbor list.
+func runWake() {
+	home, err := findHomeNetwork()
 	if err != nil {
-		return nil, err
+		return // `basecamp jobs` looks for it too, and reports it
 	}
-	//lint:ignore SA1019 same
-	msgs, err := syscall.ParseRoutingMessage(rib)
-	if err != nil {
-		return nil, err
+	if err := wakeDevices(home); err != nil {
+		fmt.Fprintln(os.Stdout, wakeFailed+strings.ReplaceAll(err.Error(), "\n", ": "))
 	}
-	var list []neighbor
-	for _, m := range msgs {
-		//lint:ignore SA1019 same
-		route, ok := m.(*syscall.RouteMessage)
-		if !ok {
-			continue
-		}
-		//lint:ignore SA1019 same
-		addrs, err := syscall.ParseRoutingSockaddr(route)
-		if err != nil || len(addrs) <= syscall.RTAX_GATEWAY {
-			continue
-		}
-		dst, ok := addrs[syscall.RTAX_DST].(*syscall.SockaddrInet4)
-		link, ok2 := addrs[syscall.RTAX_GATEWAY].(*syscall.SockaddrDatalink)
-		if !ok || !ok2 {
-			continue
-		}
-		list = append(list, neighbor{
-			IP:        netip.AddrFrom4(dst.Addr),
-			MAC:       linkAddress(link),
-			Permanent: route.Header.Rmx.Expire == 0,
-		})
-	}
-	return list, nil
 }
 
-// linkAddress takes the hardware address out of an entry, where it follows the port's name.
-func linkAddress(link *syscall.SockaddrDatalink) net.HardwareAddr {
-	from, to := int(link.Nlen), int(link.Nlen)+int(link.Alen)
-	if link.Alen != 6 || to > len(link.Data) {
+var neighborLine = regexp.MustCompile(`\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-fA-F:]+) on \S+(.*)`)
+
+// readNeighbors reads what `basecamp wake` and `arp -an` print. Addresses nobody answered for
+// ("incomplete") are left out.
+func readNeighbors(r io.Reader) (list []neighbor, wakeErr, err error) {
+	lines := bufio.NewScanner(r)
+	for lines.Scan() {
+		if msg, failed := strings.CutPrefix(lines.Text(), wakeFailed); failed {
+			wakeErr = errors.New(msg)
+			continue
+		}
+		m := neighborLine.FindStringSubmatch(lines.Text())
+		if m == nil {
+			continue
+		}
+		ip, ipErr := netip.ParseAddr(m[1])
+		mac := parseMAC(m[2])
+		if ipErr != nil || mac == nil {
+			continue
+		}
+		list = append(list, neighbor{IP: ip, MAC: mac, Permanent: strings.Contains(m[3], "permanent")})
+	}
+	return list, wakeErr, lines.Err()
+}
+
+// parseMAC reads an address the way arp prints it: "a:b:c" for 0a:0b:0c.
+func parseMAC(s string) net.HardwareAddr {
+	parts := strings.Split(s, ":")
+	if len(parts) != 6 {
 		return nil
 	}
-	mac := make(net.HardwareAddr, 0, 6)
-	for _, b := range link.Data[from:to] {
-		mac = append(mac, byte(b))
+	mac := make(net.HardwareAddr, 6)
+	for i, p := range parts {
+		n, err := strconv.ParseUint(p, 16, 8)
+		if err != nil {
+			return nil
+		}
+		mac[i] = byte(n)
 	}
 	return mac
 }

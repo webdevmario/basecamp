@@ -20,6 +20,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  board   Group projects by whose move is next, from your notes (-pretty)")
 	fmt.Fprintln(os.Stderr, "  claude  Show the Claude setup (skills, hooks, MCP servers) and its backup (-pretty)")
 	fmt.Fprintln(os.Stderr, "  jobs    Check scheduled jobs (LaunchAgents) and backups into ~/.basecamp/jobs.json (-h for flags)")
+	fmt.Fprintln(os.Stderr, "  wake    Send one byte to each home address, so `arp -an` lists the devices (see jobs -neighbors)")
 }
 
 func main() {
@@ -53,6 +54,8 @@ func main() {
 		runDotfiles(args[1:])
 	case "jobs":
 		runJobs(args[1:])
+	case "wake":
+		runWake()
 	case "projects":
 		runProjects(args[1:])
 	case "board":

@@ -9,8 +9,8 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -44,6 +44,7 @@ type fakeNetwork struct {
 	data      string
 	env       devicesEnv
 	list      []neighbor
+	wakeErr   error
 	downloads int
 	makersErr error
 	sendErr   error
@@ -54,8 +55,7 @@ func newFakeNetwork(t *testing.T) *fakeNetwork {
 	f.env = devicesEnv{
 		Now:       time.Now(), // the maker list's age is read from the file system
 		Network:   func() (homeNetwork, error) { return testHome, nil },
-		Wake:      func(homeNetwork) error { return nil },
-		Neighbors: func() ([]neighbor, error) { return f.list, nil },
+		Neighbors: func() ([]neighbor, error, error) { return f.list, f.wakeErr, nil },
 		GetMakers: func() ([]byte, error) { f.downloads++; return []byte(makersCSV), f.makersErr },
 	}
 	return f
@@ -125,13 +125,18 @@ func TestHomeDevices(t *testing.T) {
 	}
 }
 
-func TestLinkAddress(t *testing.T) {
-	link := &syscall.SockaddrDatalink{Nlen: 3, Alen: 6, Data: [12]int8{'e', 'n', '0', 2, 0, 0x5e, 0, 0, -1}}
-	if got := linkAddress(link).String(); got != "02:00:5e:00:00:ff" {
-		t.Errorf("got %s", got)
+func TestReadNeighbors(t *testing.T) {
+	list, wakeErr, err := readNeighbors(strings.NewReader(`? (10.0.0.1) at 0:0:5e:0:0:1 on en0 ifscope [ethernet]
+? (10.0.0.2) at 0:0:5e:0:0:2 on en0 ifscope permanent [ethernet]
+? (10.0.0.9) at (incomplete) on en0 ifscope [ethernet]
+not a neighbor
+`))
+	if err != nil || wakeErr != nil || !reflect.DeepEqual(list, []neighbor{router, mac}) {
+		t.Errorf("got %v, %v, %v", list, wakeErr, err)
 	}
-	if got := linkAddress(&syscall.SockaddrDatalink{Nlen: 9, Alen: 6}); got != nil {
-		t.Errorf("a cut-off address isn't one: %s", got)
+	list, wakeErr, err = readNeighbors(strings.NewReader(wakeFailed + "not allowed\n? (10.0.0.1) at 0:0:5e:0:0:1 on en0 [ethernet]\n"))
+	if err != nil || wakeErr == nil || wakeErr.Error() != "not allowed" || len(list) != 1 {
+		t.Errorf("a failed wake is passed on: %v, %v, %v", list, wakeErr, err)
 	}
 }
 
@@ -206,7 +211,7 @@ func TestDevicesFailedChecks(t *testing.T) {
 		t.Errorf("a failed check keeps the list and says so: %+v", rep)
 	}
 	f.list = []neighbor{router, mac, tv}
-	f.env.Wake = func(homeNetwork) error { return errors.New("not allowed") }
+	f.wakeErr = errors.New("not allowed")
 	f.check()
 	if _, rep = f.request("GET", "", false); len(rep.Errors) != 1 || !strings.Contains(rep.Errors[0], "Local Network") {
 		t.Errorf("errors: %v", rep.Errors)

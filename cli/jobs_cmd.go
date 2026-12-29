@@ -33,12 +33,13 @@ func runJobs(args []string) {
 	statePath := fsFlags.String("state", "~/.basecamp/jobs-state.json", "State kept between runs")
 	notify := fsFlags.Bool("notify", true, "Send a macOS notification when a job turns red (once per failure)")
 	background := fsFlags.Bool("launchd", false, "Running from launchd: skip privacy-protected folders (~/Documents, iCloud Drive), read logs instead")
+	neighbors := fsFlags.Bool("neighbors", false, "Check the devices on the home network, from what `basecamp wake` and `arp -an` print on standard input")
 	fsFlags.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Usage: basecamp jobs [flags]")
 		fmt.Fprintln(os.Stderr, "Checks every user LaunchAgent and the backups it makes, writes jobs.json, and notifies")
 		fmt.Fprintln(os.Stderr, "once when a job turns red. scripts/install-service.sh runs it every 15 minutes.")
 		fmt.Fprintln(os.Stderr, "It also notes what changed on this Mac: startup files, configuration profiles and protections.")
-		fmt.Fprintln(os.Stderr, "And it lists the devices on the home network, and notifies once when a new one joins.")
+		fmt.Fprintln(os.Stderr, "With -neighbors it also lists the devices on the home network, and notifies once when a new one joins.")
 		fsFlags.PrintDefaults()
 	}
 	fsFlags.Parse(args)
@@ -51,8 +52,10 @@ func runJobs(args []string) {
 	if err := runWatch(dataDir, defaultWatchEnv(), send); err != nil {
 		fmt.Fprintln(os.Stderr, "Error checking what changed on this Mac:", err)
 	}
-	if err := runDevices(dataDir, defaultDevicesEnv(), send); err != nil {
-		fmt.Fprintln(os.Stderr, "Error checking the devices on the network:", err)
+	if *neighbors {
+		if err := runDevices(dataDir, defaultDevicesEnv(os.Stdin), send); err != nil {
+			fmt.Fprintln(os.Stderr, "Error checking the devices on the network:", err)
+		}
 	}
 
 	cfg, err := loadJobsConfig(*cfgPath)

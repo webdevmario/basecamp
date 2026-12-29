@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
 	"os"
@@ -15,8 +16,8 @@ import (
 )
 
 // The device check lists what is on the home network and notices when something new joins. It runs
-// at the start of `basecamp jobs` (every 15 minutes). It sends one tiny packet to each address on
-// the network, so quiet devices answer, then reads the Mac's own list of neighbors. It can't
+// at the start of `basecamp jobs -neighbors` (every 15 minutes). One tiny packet goes to each address
+// on the network, so quiet devices answer, then it reads the Mac's own list of neighbors. It can't
 // see what a device does and can't block one: that is the router's job.
 //
 // Two files, one writer each, so the check and the server never overwrite each other:
@@ -65,17 +66,15 @@ type homeNetwork struct {
 type devicesEnv struct {
 	Now       time.Time
 	Network   func() (homeNetwork, error)
-	Wake      func(homeNetwork) error // makes quiet devices show up in the neighbor list
-	Neighbors func() ([]neighbor, error)
+	Neighbors func() (list []neighbor, wakeErr, err error)
 	GetMakers func() ([]byte, error) // downloads the public list of makers
 }
 
-func defaultDevicesEnv() devicesEnv {
+func defaultDevicesEnv(neighbors io.Reader) devicesEnv {
 	return devicesEnv{
 		Now:       time.Now(),
 		Network:   findHomeNetwork,
-		Wake:      wakeDevices,
-		Neighbors: readNeighbors,
+		Neighbors: func() ([]neighbor, error, error) { return readNeighbors(neighbors) },
 		GetMakers: downloadMakers,
 	}
 }
@@ -112,8 +111,7 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 		snap.Errors = append(snap.Errors, "Couldn't find the home network")
 		return saveWatchFile(seenPath, snap)
 	}
-	wakeErr := env.Wake(home)
-	list, err := env.Neighbors()
+	list, wakeErr, err := env.Neighbors()
 	found := homeDevices(list, home)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "devices: neighbor list:", err)

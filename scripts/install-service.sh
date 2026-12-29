@@ -117,7 +117,7 @@ launcher() { # label -> path of its launcher (plain /bin/bash if the name is tak
   echo "$link"
 }
 
-plist() { # label, command, extra keys
+plist() { # label, command, extra keys, shell code to run first
   cat >"$AGENTS/$1.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -127,7 +127,7 @@ plist() { # label, command, extra keys
   <key>ProgramArguments</key>
   <array>
     <string>$(launcher "$1")</string><string>-c</string>
-    <string>${PRELUDE}exec $2</string>
+    <string>${PRELUDE}${4:-}exec $2</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
@@ -147,8 +147,11 @@ plist "$SERVE_LABEL" "\"$APP/basecamp\" serve -addr :$PORT -web \"$APP/web\" -da
   "  <key>KeepAlive</key><true/>"
 plist "$SCAN_LABEL" "\"$APP/basecamp\" scan -o \"$DATA/scan.json\"" \
   "  <key>StartInterval</key><integer>$SCAN_EVERY</integer>"
-plist "$JOBS_LABEL" "\"$APP/basecamp\" jobs -launchd -o \"$DATA/jobs.json\"" \
-  "  <key>StartInterval</key><integer>$JOBS_EVERY</integer>"
+# macOS shows the list of devices to its own arp, not to basecamp, so this job's shell passes it in. It has to
+# be read before the exec: after it, macOS counts arp as started by basecamp and shows it nothing.
+plist "$JOBS_LABEL" "\"$APP/basecamp\" jobs -launchd -neighbors -o \"$DATA/jobs.json\" &lt;&lt;&lt;\"\$neighbors\"" \
+  "  <key>StartInterval</key><integer>$JOBS_EVERY</integer>" \
+  "neighbors=\$(\"$APP/basecamp\" wake; /usr/sbin/arp -an); "
 
 start "$SCAN_LABEL"
 start "$JOBS_LABEL"
