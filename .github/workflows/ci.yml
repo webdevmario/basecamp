@@ -10,8 +10,9 @@ permissions:
 
 jobs:
   validate:
-    # A Mac, because that's what the CLI scans and where it runs.
-    runs-on: macos-latest
+    # Linux, because GitHub often has no free Mac and then fails the check without starting it. The few tests that
+    # need a Mac's plutil skip here; they run on the Mac with `npm run validate`, before every commit.
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
@@ -30,5 +31,9 @@ jobs:
       - run: npm ci
       - run: npm run validate
       - run: npm run build
+      # Built for the Mac, where it runs.
       - run: go build ./...
         working-directory: cli
+        env:
+          GOOS: darwin
+          GOARCH: arm64
