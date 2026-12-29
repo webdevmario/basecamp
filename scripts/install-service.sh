@@ -23,6 +23,7 @@ ROOT="${0:A:h:h}"
 DATA="$HOME/.basecamp"
 APP="$DATA/app"
 LOGS="$DATA/logs"
+SIGN_AS="$DATA/signing-identity"   # one line: a certificate name from `security find-identity -v -p codesigning`
 AGENTS="$HOME/Library/LaunchAgents"
 DOMAIN="gui/$(id -u)"
 
@@ -43,23 +44,38 @@ start() {
   done
 }
 
-stop "$SERVE_LABEL"
-stop "$SCAN_LABEL"
-stop "$JOBS_LABEL"
+stop_all() {
+  stop "$SERVE_LABEL"
+  stop "$SCAN_LABEL"
+  stop "$JOBS_LABEL"
+}
+
 if [[ "${1:-}" == "--remove" ]]; then
+  stop_all
   rm -f "$AGENTS/$SERVE_LABEL.plist" "$AGENTS/$SCAN_LABEL.plist" "$AGENTS/$JOBS_LABEL.plist"
   echo "Removed $SERVE_LABEL, $SCAN_LABEL and $JOBS_LABEL (data left in $DATA)"
   exit 0
 fi
 
-# Build
+# Build everything next to the live copy first, so a failed build or signature leaves basecamp running.
 source "$HOME/.nvm/nvm.sh" >/dev/null
 mkdir -p "$APP" "$LOGS"
-(cd "$ROOT/cli" && go build -o "$APP/basecamp.new" . && mv "$APP/basecamp.new" "$APP/basecamp")
+(cd "$ROOT/cli" && go build -o "$APP/basecamp.new" .)
+# macOS ties its privacy answers (Documents, Local Network) to the signature. Go's own signature is new
+# with every build, so macOS asks again after each install; a certificate and a fixed name stay the same.
+if [[ -s "$SIGN_AS" ]]; then
+  codesign --force --timestamp=none --identifier "$SERVE_LABEL" --sign "$(<"$SIGN_AS")" "$APP/basecamp.new"
+else
+  echo "Not signed with a certificate (no $SIGN_AS), so macOS may ask for folder access again."
+fi
 (cd "$ROOT/web" && npm ci --no-audit --no-fund --silent && npm run build --silent)
 rm -rf "$APP/web.new"
 cp -R "$ROOT/web/dist" "$APP/web.new"
 rm -f "$APP/web.new/scan.json"   # scans are served from $DATA, never from the build
+
+# Swap it in
+stop_all
+mv "$APP/basecamp.new" "$APP/basecamp"
 rm -rf "$APP/web" && mv "$APP/web.new" "$APP/web"
 
 # launchd starts jobs with a bare PATH; give the scanner the same tools a login shell has.

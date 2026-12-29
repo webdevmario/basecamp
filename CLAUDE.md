@@ -91,11 +91,14 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
   missing, with no error (a `go test` run is refused; a binary built with `go test -c` elsewhere may not be).
   An empty list counts as "not allowed", never as "no devices". The permission survived a rebuild on
   2026-12-29.
-- Every install changes the binary's signature, so macOS asks again whether basecamp may read `~/Documents`
+- Without a certificate, every install changes the binary's signature, so macOS asks again whether basecamp may read `~/Documents`
   ("Failed to match existing code requirement" in tccd's log). While that window waits, other programs that open
   something in `~/Documents` can hang too, with their ports open but no answer (seen twice on 2026-12-29).
   Restarting basecamp doesn't clear it; someone has to answer on the Mac's screen. So after a deploy, open
   `/#board` and `/#projects` while Mario is at the Mac, and check that the other apps still answer.
+  `install-service.sh` signs with the certificate named in `~/.basecamp/signing-identity` (on the Mac only; the
+  name is personal, so never in this repo). It builds and signs before it stops the jobs, so a failure leaves
+  the old copy running.
 - Real device names and addresses never go in this repo; the tests use made-up ones (`00:00:5e:...`).
 - `run()` in `helpers.go` kills any command after 60s (`commandTimeout`), so a hung tool (an
   `osascript` permission prompt) leaves that category short instead of hanging the scan.
@@ -171,8 +174,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-29)
 
-- **Documents prompt after each install** (found 2026-12-29, not fixed): see Gotchas. Idea: sign the binary with a
-  fixed identity so the answer sticks. Not tried.
+- **Documents prompt after each install** (found 2026-12-29, branch `sign-installs`): the install script can now sign with
+  a certificate. Still to do, with Mario at the Mac: write `~/.basecamp/signing-identity`, install twice, answer
+  the windows the first time, and check that the second install asks nothing.
 - **Devices page** (live 2026-12-29, PR 29, plus the neighbor list fix, PR 30): the
   background check fills in `/#devices` every 15 minutes. Next: Mario names the devices and marks which are
   his. Not built: names from Bonjour.
