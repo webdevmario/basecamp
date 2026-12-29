@@ -10,8 +10,9 @@ permissions:
 
 jobs:
   validate:
-    # A Mac, because that's what the CLI scans and where it runs.
-    runs-on: macos-latest
+    # Linux, because GitHub often has no free Mac and then fails the check without starting it. The few tests that
+    # need a Mac's plutil skip here; they run on the Mac with `npm run validate`, before every commit.
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
@@ -28,7 +29,14 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm audit --audit-level=high
       - run: npm ci
+      # Not /tmp, Linux's default: the Jobs tests use a temp folder, and basecamp warns about logs in /tmp.
       - run: npm run validate
+        env:
+          TMPDIR: ${{ runner.temp }}
       - run: npm run build
+      # Built for the Mac, where it runs.
       - run: go build ./...
         working-directory: cli
+        env:
+          GOOS: darwin
+          GOARCH: arm64

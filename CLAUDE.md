@@ -198,10 +198,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 - **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
   Yours with columns.
-- **Device details** (2026-12-29, branch `device-details`): each row's button opens Details, with the name the device
-  gives itself (its own Bonjour answer first, then the router's), the maker from the IEEE's lists for small makers too,
-  and a link to the device's own page. The lookups go out from the signed basecamp under launchd, which wasn't
-  tried before the merge (an unsigned build proves nothing), so check for names on the live page after the deploy.
+- **Device details** (live 2026-12-29, PR 39): each row's button opens Details, with the name the device gives
+  itself (its own Bonjour answer first, then the router's), the maker from the IEEE's lists for small makers too,
+  and a link to the device's own page. The lookups work from the signed basecamp under launchd (checked live).
 - **App icon and permissions** (done 2026-12-29, PRs 32 and 33, live): basecamp is signed and installed as a
   small app, so System Settings shows one entry with its icon, and a reinstall doesn't ask for Documents or
   Local Network again (checked with two different builds). The certificate runs out in November 2027; expect to renew it
@@ -216,10 +215,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   contents change but whose command doesn't, login and background items (`sfltool dumpbtm` needs sudo),
   schedule changes, removals. A check that fails shows on the page only. Commands are saved with
   secret-looking values masked by name, and both files are 0600.
-- **GitHub's check** (2026-12-29): it failed twice on PR 27 without starting ("not acquired by Runner", no
-  free `macos-latest` machine). The same steps passed on a clean clone here, so Mario OK'd the merge. PR 35's
-  check sat in the queue for over 10 minutes the same day, and Mario OK'd that merge on the local checks too. If it
-  keeps happening, rerun it, or look at another runner.
+- **GitHub's check** (2026-12-29): runs on Linux now. On `macos-latest` it failed 16 times in December without
+  starting ("not acquired by Runner", no free Mac), each with an email to Mario. The tests that need `plutil` skip
+  on Linux, so `npm run validate` on the Mac before every commit is what covers them.
 - **Code standards** (2026-12-24, branch `claude/standards`): formatting, lint, GitHub checks and the failure fixes above, in one
   PR. Dependencies are up to date (2026-12-24). Still lint warnings: five big page components, and a few React refactoring hints.
 
