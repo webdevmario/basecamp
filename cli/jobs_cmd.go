@@ -37,9 +37,18 @@ func runJobs(args []string) {
 		fmt.Fprintln(os.Stderr, "Usage: basecamp jobs [flags]")
 		fmt.Fprintln(os.Stderr, "Checks every user LaunchAgent and the backups it makes, writes jobs.json, and notifies")
 		fmt.Fprintln(os.Stderr, "once when a job turns red. scripts/install-service.sh runs it every 15 minutes.")
+		fmt.Fprintln(os.Stderr, "It also notes what changed on this Mac: startup files, configuration profiles and protections.")
 		fsFlags.PrintDefaults()
 	}
 	fsFlags.Parse(args)
+
+	var send func(title, body string) error
+	if *notify {
+		send = sendNotification
+	}
+	if err := runWatch(filepath.Dir(expandHome(*statePath)), defaultWatchEnv(), send); err != nil {
+		fmt.Fprintln(os.Stderr, "Error checking what changed on this Mac:", err)
+	}
 
 	cfg, err := loadJobsConfig(*cfgPath)
 	if err != nil {

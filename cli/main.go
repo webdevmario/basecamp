@@ -125,6 +125,10 @@ func runScan(pretty bool, outputPath string) {
 
 // writeFileAtomic writes via a temp file and rename, so a reader never sees half a scan.
 func writeFileAtomic(path string, data []byte) error {
+	return writeFileMode(path, data, 0o644)
+}
+
+func writeFileMode(path string, data []byte, mode os.FileMode) error {
 	path = expandHome(path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -142,6 +146,6 @@ func writeFileAtomic(path string, data []byte) error {
 		os.Remove(tmp.Name())
 		return err
 	}
-	os.Chmod(tmp.Name(), 0o644)
+	os.Chmod(tmp.Name(), mode)
 	return os.Rename(tmp.Name(), path)
 }

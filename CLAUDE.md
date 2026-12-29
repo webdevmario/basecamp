@@ -16,10 +16,11 @@ Mac (paths, hostnames, keys, dotfile contents).
   rules), `jobs_cmd.go` (`basecamp jobs`, notify-once state), `jobs_http.go` (routes). Projects: `scan_projects.go` (`basecamp projects`,
   `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches). Board:
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
+  Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
-  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page),
+  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page), `ChangesView.jsx` (Changes page),
   `BoardView.jsx` (Board page), `markdown.jsx` (the little markdown it shows; React elements, never HTML).
 - Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
   scheduled tasks, settings, learned preferences, auto memory, each with its backup state) and
@@ -48,6 +49,9 @@ Mac (paths, hostnames, keys, dotfile contents).
   `~/.basecamp/jobs.json`; one macOS notification per new failure (state in `jobs-state.json`).
   Backup folders and the offsite job are configured in `~/.basecamp/jobs-config.json` (local only).
   `GET /jobs.json` feeds the Jobs tab (`/#jobs`); `GET /api/jobs/status` feeds Springboard's Jobs tile.
+  The same run first checks what changed on this Mac (`watch.go`): startup files, configuration profiles,
+  and FileVault, Gatekeeper, SIP or the firewall going from on to off. One notification per change. The
+  check writes `watch.json`, the server writes `watch-accepted.json` (the first check creates it).
 - `GET /api/claude` feeds the Claude page (`/#claude`), read live (about 0.4 s).
 - Logs: `~/.basecamp/logs/<label>.log`.
 - Tailnet only: `tailnetOnly()` in `serve.go` answers 100.64.0.0/10, fd7a:115c:a1e0::/48 and loopback;
@@ -149,8 +153,15 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   <steps>`. The 2026-12-11 walkthrough covers every screen; only the Configs checkbox (26px, inside a
   48px label) is flagged, by design.
 
-## Open work (as of 2026-12-24)
+## Open work (as of 2026-12-29)
 
+- **Changes page** (2026-12-29, branch `mac-watch`): notices new or changed startup files, new or changed
+  configuration profiles, and a protection turned off; Mario accepts what he recognizes at `/#changes`.
+  Read-only, and not a malware scanner. After merge: deploy with `scripts/install-service.sh`, wait for one
+  jobs check (it takes what is there as accepted), then check `/#changes`. Not noticed, by design or for lack
+  of admin rights: a script whose contents change but whose command doesn't, login and background items
+  (`sfltool dumpbtm` needs sudo), schedule changes, removals. A check that fails shows on the page only.
+  Commands are saved with secret-looking values masked by name, and both files are 0600.
 - **Code standards** (2026-12-24, branch `claude/standards`): formatting, lint, GitHub checks and the failure fixes above, in one
   PR. Dependencies are up to date (2026-12-24). Still lint warnings: five big page components, and a few React refactoring hints.
 

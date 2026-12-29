@@ -51,7 +51,7 @@ function BackupBadge({ state, synced }) {
   return <Badge tone={b.tone}>{b.label}</Badge>;
 }
 
-function Section({ title, sub, count, children }) {
+export function Section({ title, sub, count, children }) {
   return (
     <section className="cl-section" aria-label={title}>
       <div className="cl-section-head">
