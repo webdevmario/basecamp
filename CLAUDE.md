@@ -179,10 +179,11 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-29)
 
-- **App icon and permissions** (2026-12-29, PR 32 and branch `app-icon`): basecamp is signed and installed as a
+- **App icon and permissions** (done 2026-12-29, PRs 32 and 33, live): basecamp is signed and installed as a
   small app, so System Settings shows one entry with its icon, and a reinstall doesn't ask for Documents or
-  Local Network again (checked with two different builds). Installed from the branch; the PR still has to merge.
-- **Devices page** (live 2026-12-29, PR 29; the way it reads the list changed in PR 30 and again on `app-icon`): the
+  Local Network again (checked with two different builds). The certificate runs out in November 2027; expect to renew it
+  and answer the windows once more then.
+- **Devices page** (live 2026-12-29, PR 29; the way it reads the list changed in PR 30 and again in PR 33): the
   background check fills in `/#devices` every 15 minutes. Next: Mario names the devices and marks which are
   his. Not built: names from Bonjour.
 - **Changes page** (live 2026-12-29, PR 27): notices new or changed startup files, new or changed
