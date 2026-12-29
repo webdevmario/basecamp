@@ -17,10 +17,12 @@ Mac (paths, hostnames, keys, dotfile contents).
   `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches). Board:
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
+  Devices: `devices.go` (the check, run right after it), `devices_makers.go` (the public list of makers),
+  `devices_http.go` (`/api/devices`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
-  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page), `ChangesView.jsx` (Changes page),
+  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page), `ChangesView.jsx` (Changes page), `DevicesView.jsx` (Devices page),
   `BoardView.jsx` (Board page), `markdown.jsx` (the little markdown it shows; React elements, never HTML).
 - Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
   scheduled tasks, settings, learned preferences, auto memory, each with its backup state) and
@@ -52,6 +54,8 @@ Mac (paths, hostnames, keys, dotfile contents).
   The same run first checks what changed on this Mac (`watch.go`): startup files, configuration profiles,
   and FileVault, Gatekeeper, SIP or the firewall going from on to off. One notification per change. The
   check writes `watch.json`, the server writes `watch-accepted.json` (the first check creates it).
+  Then it lists the devices on the home network. The check writes `devices.json`, the server writes
+  `devices-named.json` (names, and which are Mario's), and `makers.csv` is the downloaded list of makers.
 - `GET /api/claude` feeds the Claude page (`/#claude`), read live (about 0.4 s).
 - Logs: `~/.basecamp/logs/<label>.log`.
 - Tailnet only: `tailnetOnly()` in `serve.go` answers 100.64.0.0/10, fd7a:115c:a1e0::/48 and loopback;
@@ -81,6 +85,11 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
   rebuild such a job stops spawning (exit 78, "spawn failed"). That hit `com.basecamp-dotfiles`
   from 2026-12-07 to 12-09 (fixed in PR #13). `install-service.sh` does not rewrite the dotfiles
   job: after changing `nightlyPlist`, run `~/.basecamp/app/basecamp dotfiles schedule --at 03:00`.
+- macOS hides the neighbor list from a program without the Local Network permission: `arp -an` then prints
+  nothing and reports no error. It works from Terminal, and launchd agents need the permission. An empty list
+  therefore counts as "not allowed", never as "no devices". The binary is ad-hoc signed, so macOS may ask
+  again after a rebuild (not confirmed).
+- Real device names and addresses never go in this repo; the tests use made-up ones (`00:00:5e:...`).
 - `run()` in `helpers.go` kills any command after 60s (`commandTimeout`), so a hung tool (an
   `osascript` permission prompt) leaves that category short instead of hanging the scan.
 - Notes live in `~/.basecamp/notes.json` (`notes_http.go`). The page saves one note at a time with
@@ -155,6 +164,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-29)
 
+- **Devices page** (2026-12-29, branch `devices-page`, built, not merged or installed): waiting for Mario to
+  see it. After installing: allow basecamp under Local Network, check that `/#devices` fills in within 15
+  minutes, and check whether a rebuild loses the permission. Not built: names from Bonjour.
 - **Changes page** (live 2026-12-29, PR 27): notices new or changed startup files, new or changed
   configuration profiles, and a protection turned off; Mario accepts what he recognizes at `/#changes`.
   Read-only, and not a malware scanner. Not noticed, by design or for lack of admin rights: a script whose

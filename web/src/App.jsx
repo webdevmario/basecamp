@@ -11,6 +11,7 @@ import VersionDetail from "./VersionDetail";
 import ConfigsView from "./ConfigsView";
 import BoardView, { useBoard } from "./BoardView";
 import ChangesView, { useChanges, changesCount } from "./ChangesView";
+import DevicesView, { useDevices, devicesCount } from "./DevicesView";
 import JobsView, { useJobs, jobsCount } from "./JobsView";
 import ProjectsView, { useProjects, projectsCount } from "./ProjectsView";
 import ClaudeView, { useClaude, claudeCount } from "./ClaudeView";
@@ -27,6 +28,7 @@ const PAGES = {
   board: "Board",
   jobs: "Jobs",
   changes: "Changes",
+  devices: "Devices",
   projects: "Projects",
   claude: "Claude",
   configs: "Configs",
@@ -49,6 +51,7 @@ export default function App() {
   const [navOpen, setNavOpen] = useState(false); // the sidebar drawer on phones
   const jobs = useJobs();
   const changes = useChanges();
+  const devices = useDevices();
   const projects = useProjects();
   const claude = useClaude();
   const board = useBoard();
@@ -222,6 +225,13 @@ export default function App() {
             onClick={() => go("changes")}
           />
           <NavItem
+            id="devices"
+            label="Devices"
+            current={view === "devices"}
+            count={devicesCount(devices)}
+            onClick={() => go("devices")}
+          />
+          <NavItem
             id="projects"
             label="Projects"
             current={view === "projects"}
@@ -287,6 +297,8 @@ export default function App() {
           <JobsView jobs={jobs} />
         ) : view === "changes" ? (
           <ChangesView changes={changes} />
+        ) : view === "devices" ? (
+          <DevicesView devices={devices} />
         ) : view === "projects" ? (
           <ProjectsView projects={projects} notes={notes} onOpenNote={setModalItem} />
         ) : view === "claude" ? (
