@@ -48,6 +48,10 @@ This builds the CLI and the dashboard into `~/.basecamp/app` and installs three 
 The server only answers tailnet (Tailscale) and localhost clients. Re-run the script after pulling
 changes; `scripts/install-service.sh --remove` uninstalls (your data in `~/.basecamp` stays).
 
+macOS asks again for folder access after each install, because every build has a new signature. If you have a
+code signing certificate (Xcode makes a free one), put its name in `~/.basecamp/signing-identity`, exactly as
+`security find-identity -v -p codesigning` shows it between the quotes, and the script signs each build with it.
+
 ## Develop
 
 ```bash
