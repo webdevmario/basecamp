@@ -205,11 +205,11 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-30)
 
-- **Phone alerts, step 1** (2026-12-30, branch `claude/phone-alerts`): new devices only, set up from Phone alerts on the
-  Devices page, with a test button. A real alert went through Google's service to a test browser; not yet tried on an
-  iPhone. To go live: add the secure address (`tailscale serve` on a free port), write `push-config.json`,
-  deploy, then turn it on from Mario's phone. Later, if Mario still wants them after a week of use: failed jobs and
-  changes on this Mac, then other apps (Borrowd) sending through basecamp.
+- **Phone alerts, step 1** (live 2026-12-30, PR 46): new devices only, set up from Phone alerts on the Devices page,
+  with a test button. The secure address is `tailscale serve` on port 8466 (tailnet only). A real alert went through
+  Google's service to a test browser; not yet tried on a phone. Next: Mario turns it on from his phone and sends a
+  test. After a week of use, if he wants more: failed jobs and changes on this Mac, then other apps (Borrowd)
+  sending through basecamp.
 - **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
   Yours with columns. The list shows only name, status with network, and home address;
