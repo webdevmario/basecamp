@@ -35,10 +35,10 @@ const wakeFailed = "wake failed: "
 // runWake makes quiet devices show up in the neighbor list.
 func runWake() {
 	home, err := findHomeNetwork()
-	if err != nil {
-		return // `basecamp jobs` looks for it too, and reports it
+	if err == nil {
+		err = wakeDevices(home)
 	}
-	if err := wakeDevices(home); err != nil {
+	if err != nil { // always said, or readNeighbors takes quiet devices for gone
 		fmt.Fprintln(os.Stdout, wakeFailed+strings.ReplaceAll(err.Error(), "\n", ": "))
 	}
 }
