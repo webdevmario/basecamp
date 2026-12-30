@@ -364,7 +364,7 @@ func TestDevicesFailedChecks(t *testing.T) {
 	f.list = nil
 	f.check()
 	_, rep := f.request("GET", "", false)
-	if len(rep.Errors) != 1 || f.device(idTV) != before {
+	if len(rep.Errors) != 1 || !reflect.DeepEqual(f.device(idTV), before) {
 		t.Errorf("a failed check keeps the list and says so: %+v", rep)
 	}
 	f.list = []neighbor{router, mac, tv}

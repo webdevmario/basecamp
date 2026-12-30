@@ -94,7 +94,7 @@ live scan and notes.
 | `GET /api/jobs/status` | One green/red answer for Springboard, CORS open |
 | `GET /api/watch` | The Changes page: protections, and the changes to review |
 | `POST /api/watch/accept`, `POST /api/watch/undo` | Accept changes, or take back the last accept (both need an `X-Basecamp` header) |
-| `GET` / `PATCH /api/devices` | The Devices page. `PATCH` `{"id", "name", "mine"}` names a device or marks it as yours (needs an `X-Basecamp` header) |
+| `GET` / `PATCH /api/devices` | The Devices page. `PATCH` `{"id", "name", "mine"}` names a device or marks it as yours; `{"id", "sameAs"}` says it is another address of one of yours, or with `""` that it isn't (needs an `X-Basecamp` header) |
 | `GET /api/push` | The phones that get alerts, and basecamp's secure address |
 | `POST /api/push/phones`, `DELETE /api/push/phones/{id}`, `POST /api/push/test` | Add or remove a phone, or send a test to all of them (all need an `X-Basecamp` header) |
 
@@ -125,7 +125,9 @@ live scan and notes.
   router and each device for a name and whether it has a web page. It
   can't see what a device does or block it. Makers come from the public IEEE list (5.4 MB, downloaded
   whole every 90 days), so no address leaves the Mac. macOS has to allow basecamp under System Settings >
-  Privacy & Security > Local Network. A phone that changes its private address shows up as new.
+  Privacy & Security > Local Network. A device of yours that comes back under another address joins its row
+  when it gives the same name, unless both stay connected or the name is a common one like "iPhone". For the
+  others, choose the device in Details. Details also lists a device's addresses, to separate a wrong match.
 - **Phone alerts** (`/#alerts`): the notification about a new device, on your phone too. Phones only take alerts from an
   https address, for example from `tailscale serve`; put it in `~/.basecamp/push-config.json` as
   `{"address": "https://..."}`. An iPhone or iPad also needs basecamp on its Home Screen. Alerts are encrypted and go

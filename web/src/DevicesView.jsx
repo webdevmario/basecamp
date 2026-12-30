@@ -1,4 +1,4 @@
-import { Fragment, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { Alert, Badge, ICON, ICON_SM, Modal, PageHead, Section } from "./components";
 import { timeAgo } from "./ConfigsView";
@@ -94,6 +94,7 @@ async function saveDevice(change) {
     headers: { "X-Basecamp": "1", "Content-Type": "application/json" },
     body: JSON.stringify(change),
   });
+  if (r.status === 409) throw new Error("This device just changed. Close this and open it again.");
   if (!r.ok) throw new Error(`That wasn't saved (basecamp answered ${r.status}). Try again.`);
 }
 
@@ -183,20 +184,63 @@ function deviceFacts(d, now) {
   ].filter(([, value]) => value);
 }
 
-export function DeviceDialog({ d, now, onClose, onSaved }) {
+/** Every address a device uses, when there are several. All but the first can be taken out again. */
+function DeviceAddresses({ d, now, busy, onSeparate }) {
+  if (!(d.addresses?.length > 1)) return null;
+  return (
+    <section className="dev-addresses" aria-label="Addresses">
+      <h3 className="label">Addresses</h3>
+      <p className="hint">These count as one device. Separate one that isn't.</p>
+      <ul>
+        {d.addresses.map((a) => (
+          <li key={a.id}>
+            <div>
+              <div className="mono">{a.ip}</div>
+              <div className="weak tiny">
+                {a.connected ? "On now" : `Last seen ${timeAgo(a.lastSeen, now)}`}
+                {a.extender && " · Wi-Fi extender"}
+              </div>
+            </div>
+            {a.id !== d.id && (
+              <button
+                type="button"
+                className="btn interactive"
+                aria-label={`Separate ${a.ip}`}
+                aria-busy={busy}
+                onClick={() => onSeparate(a.id)}
+              >
+                Separate
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The user's devices that another address can belong to, by name. */
+export function matchable(devices, d) {
+  return devices.filter((o) => o.mine && o.kind === "device" && o.id !== d.id).sort(byName);
+}
+
+export function DeviceDialog({ d, devices = [], now, onClose, onSaved }) {
   const [name, setName] = useState(d.name);
+  const [same, setSame] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const input = useRef(null);
   const id = useId();
+  const mine = d.mine || d.kind !== "device" ? [] : matchable(devices, d);
 
-  const save = async (change) => {
+  /** Saves, then puts the focus on the row it is about. */
+  const save = async (change, row = d.id) => {
     if (busy) return;
     setBusy(true);
     setFailed(null);
     try {
       await saveDevice({ id: d.id, ...change });
-      await onSaved();
+      await onSaved(row);
       onClose();
     } catch (err) {
       setFailed(err.message);
@@ -205,6 +249,7 @@ export function DeviceDialog({ d, now, onClose, onSaved }) {
   };
   const submit = (e) => {
     e.preventDefault();
+    if (same) return save({ sameAs: same }, same);
     if (name.trim()) return save({ name, mine: true });
     setFailed("Type a name first.");
     input.current.focus();
@@ -222,26 +267,60 @@ export function DeviceDialog({ d, now, onClose, onSaved }) {
             </Fragment>
           ))}
         </dl>
-        <label className="label" htmlFor={id}>
-          Name
-        </label>
-        <p className="hint" id={`${id}-hint`}>
-          What it is and where, such as Living room TV.{!d.mine && " Saving also marks it as yours."}
-        </p>
-        <input
-          id={id}
-          ref={input}
-          className="input"
-          aria-describedby={`${id}-hint`}
-          autoComplete="off"
-          maxLength={80}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          style={{ width: "100%", marginBottom: "1.5rem" }}
+        <DeviceAddresses
+          d={d}
+          now={now}
+          busy={busy}
+          onSeparate={(address) => save({ id: address, sameAs: "" }, address)}
         />
+        {mine.length > 0 && (
+          <>
+            <label className="label" htmlFor={`${id}-same`}>
+              Is it one you already have?
+            </label>
+            <p className="hint" id={`${id}-same-hint`}>
+              Phones and devices on your Wi-Fi extender can come back under another address.
+            </p>
+            <select
+              id={`${id}-same`}
+              className="select dev-same"
+              aria-describedby={`${id}-same-hint`}
+              value={same}
+              onChange={(e) => setSame(e.target.value)}
+            >
+              <option value="">No, it's another device</option>
+              {mine.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {deviceName(o)}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        {!same && (
+          <>
+            <label className="label" htmlFor={id}>
+              Name
+            </label>
+            <p className="hint" id={`${id}-hint`}>
+              What it is and where, such as Living room TV.{!d.mine && " Saving also marks it as yours."}
+            </p>
+            <input
+              id={id}
+              ref={input}
+              className="input"
+              aria-describedby={`${id}-hint`}
+              autoComplete="off"
+              maxLength={80}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              style={{ width: "100%", marginBottom: "1.5rem" }}
+            />
+          </>
+        )}
         <div className="button-row">
           <button type="submit" className="btn btn-primary interactive" aria-busy={busy}>
-            Save name
+            {same ? "Save match" : "Save name"}
           </button>
           <button type="button" className="btn interactive" onClick={onClose}>
             Cancel
@@ -287,6 +366,15 @@ export default function DevicesView({ devices, now = Date.now() }) {
   const [open, setOpen] = useState(null);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(null);
+
+  // A saved device may be in another group now, or part of another row. The focus follows it there once the
+  // dialog has closed (which hands it back to the row that opened it), without scrolling.
+  const focusRow = useRef(null);
+  useEffect(() => {
+    if (open || !focusRow.current) return;
+    document.getElementById(`device-${focusRow.current}`)?.focus({ preventScroll: true });
+    focusRow.current = null;
+  }, [open]);
 
   const checkNow = async () => {
     if (checking) return;
@@ -359,12 +447,12 @@ export default function DevicesView({ devices, now = Date.now() }) {
         <DeviceDialog
           key={open.id}
           d={open}
+          devices={all}
           now={now}
           onClose={() => setOpen(null)}
-          onSaved={async () => {
+          onSaved={async (row) => {
+            focusRow.current = row;
             await reload();
-            // The row may be in another group now: focus follows it there, without scrolling
-            setTimeout(() => document.getElementById(`device-${open.id}`)?.focus({ preventScroll: true }));
           }}
         />
       )}
