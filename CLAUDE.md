@@ -212,9 +212,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-30)
 
-- **VS Code removed** (2026-12-30, branch `claude/remove-vscode`): Mario stopped using it, so the scan category, its part of the
+- **VS Code removed** (live 2026-12-30, PR 51): Mario stopped using it, so the scan category, its part of the
   setup playbook and its entries in the config backup are gone. Zed settings are still saved. His old settings and workspaces are in the
-  private dotfiles repo under `archive/vscode`. After deploy: remove `vscode/` there (`git rm -r vscode`; save never deletes).
+  private dotfiles repo under `archive/vscode`.
 - **Phone alerts, step 1** (live 2026-12-30, PR 46): new devices only, with a test button. Set up on its own
   page under Settings and backup, not inside Devices: it is one setting for all of basecamp (Mario, 2026-12-30). The secure address is `tailscale serve` on port 8466 (tailnet only). A real alert went through
   Google's service to a test browser, and Mario's iPhone is signed up and works (2026-12-30). After a week of use, if he wants more: failed jobs and changes on this Mac, then other apps (Borrowd)
