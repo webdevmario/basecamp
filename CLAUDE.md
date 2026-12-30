@@ -1,7 +1,7 @@
 # basecamp: notes for Claude sessions
 
 Mac inventory and health dashboard for Mario's Mac mini: a Go CLI scans the machine (dotfiles,
-VS Code, runtimes, global packages, fonts, macOS defaults, SSH keys, services) into JSON, and a
+runtimes, global packages, fonts, macOS defaults, SSH keys, services) into JSON, and a
 React + Vite dashboard shows it with health scores, per-item notes and a setup playbook. It also
 checks scheduled jobs and backups (Jobs tab) and keeps configs in a private repo (Configs tab).
 
@@ -90,7 +90,7 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
 ## Gotchas
 
 - launchd jobs get a bare environment. Both plists source `~/.nvm/nvm.sh` and set PATH (Homebrew,
-  `/usr/local/bin` for `code`) and `SHELL`, or the scan misses nvm Node, brew and VS Code.
+  `/usr/local/bin`) and `SHELL`, or the scan misses nvm Node and brew.
 - Every launchd job starts through `/bin/bash`, never the basecamp binary itself. Without a
   certificate the binary is ad-hoc signed, and launchd remembers the signature of a program it starts directly, so after a
   rebuild such a job stops spawning (exit 78, "spawn failed"). That hit `com.basecamp-dotfiles`
@@ -212,6 +212,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-30)
 
+- **VS Code removed** (2026-12-30, branch `claude/remove-vscode`): Mario stopped using it, so the scan category, its part of the
+  setup playbook and its entries in the config backup are gone. Zed settings are still saved. His old settings and workspaces are in the
+  private dotfiles repo under `archive/vscode`. After deploy: remove `vscode/` there (`git rm -r vscode`; save never deletes).
 - **Phone alerts, step 1** (live 2026-12-30, PR 46): new devices only, with a test button. Set up on its own
   page under Settings and backup, not inside Devices: it is one setting for all of basecamp (Mario, 2026-12-30). The secure address is `tailscale serve` on port 8466 (tailnet only). A real alert went through
   Google's service to a test browser, and Mario's iPhone is signed up and works (2026-12-30). After a week of use, if he wants more: failed jobs and changes on this Mac, then other apps (Borrowd)
@@ -314,7 +317,7 @@ Springboard's plist); on 2026-11-24 it reported all 23 jobs fine.
 
 1. **Cleanup the scan points at** (Mario's machine, not code): Node 15/16/18/20/23 under nvm are
    end-of-life, mongodb-community installed but not running, a leftover "VPN by Google One" launch
-   agent, Remote WSL and three Docker extensions in VS Code, a 5.4-year-old SSH key.
+   agent, a 5.4-year-old SSH key.
 2. **`basecamp diff`** (compare two scans) is not built.
 3. **Status files:** no job writes one yet (`docs/jobs.md` shows how), so the Jobs tab reads logs.
    Optional; the nightly backups would benefit most.

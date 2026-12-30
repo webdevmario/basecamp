@@ -63,7 +63,7 @@ var simpleManifest = []configEntry{
 	{ID: "gitconfig", Label: ".gitconfig", Group: "Git", Source: ".gitconfig", RepoPath: "git/.gitconfig"},
 	{ID: "npmrc", Label: ".npmrc", Group: "Tools", Source: ".npmrc", RepoPath: "tools/.npmrc"},
 	{ID: "absent", Label: ".absent", Group: "Tools", Source: ".absent", RepoPath: "tools/.absent"},
-	{ID: "snippets", Label: "snippets", Group: "Editors", Source: "snips", RepoPath: "vscode/snippets", Dir: true},
+	{ID: "snippets", Label: "snippets", Group: "Editors", Source: "snips", RepoPath: "editors/snippets", Dir: true},
 }
 
 func TestStatusSaveAndChange(t *testing.T) {
@@ -118,7 +118,7 @@ func TestStatusSaveAndChange(t *testing.T) {
 	if zsh.Status != statusChanged || !strings.Contains(zsh.Diff, "+alias gs='git status'") {
 		t.Fatalf(".zshrc after edit: status %q diff %q", zsh.Status, zsh.Diff)
 	}
-	if got := statusOf(st.Files, "vscode/snippets/go.json"); got != statusMissing {
+	if got := statusOf(st.Files, "editors/snippets/go.json"); got != statusMissing {
 		t.Fatalf("deleted snippet = %q, want missing", got)
 	}
 
@@ -130,7 +130,7 @@ func TestStatusSaveAndChange(t *testing.T) {
 	if len(res.Saved) != 1 || res.Saved[0] != "shell/.zshrc" {
 		t.Fatalf("second save = %v", res.Saved)
 	}
-	if _, err := os.Stat(filepath.Join(env.RepoDir, "vscode/snippets/go.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(env.RepoDir, "editors/snippets/go.json")); err != nil {
 		t.Fatal("save deleted a file that is only gone from the Mac")
 	}
 
@@ -243,7 +243,6 @@ func TestForbiddenFilesNeverCopied(t *testing.T) {
 func TestGeneratedAndPlistEntries(t *testing.T) {
 	env := testEnv(t, []configEntry{
 		{ID: "brewfile", Label: "Brewfile", Group: "Packages", RepoPath: "brew/Brewfile", Generate: genBrewfile, RestoreHint: "brew bundle --file=brew/Brewfile"},
-		{ID: "ext", Label: "VS Code extensions", Group: "Editors", RepoPath: "vscode/extensions.txt", Generate: genVSCodeExtensions},
 		{ID: "iterm2", Label: "iTerm2 preferences", Group: "Terminal", Resolve: itermPrefsPath, RepoPath: "iterm2/prefs.plist", PlistXML: true},
 	})
 	custom := filepath.Join(env.Home, "iCloud", "iterm2")
@@ -253,8 +252,6 @@ func TestGeneratedAndPlistEntries(t *testing.T) {
 		switch {
 		case strings.HasPrefix(cmd, "brew bundle dump"):
 			return []byte("brew \"git\"\n"), nil
-		case cmd == "code --list-extensions":
-			return []byte("ms-python.python\ngolang.go\n"), nil
 		case strings.HasSuffix(cmd, "LoadPrefsFromCustomFolder"):
 			return []byte("1\n"), nil
 		case strings.HasSuffix(cmd, "PrefsCustomFolder"):
@@ -268,9 +265,6 @@ func TestGeneratedAndPlistEntries(t *testing.T) {
 	got := map[string]*configFile{}
 	for _, f := range files {
 		got[f.RepoPath] = f
-	}
-	if f := got["vscode/extensions.txt"]; f == nil || string(f.current) != "golang.go\nms-python.python\n" {
-		t.Fatalf("extensions = %+v", f)
 	}
 	if f := got["iterm2/prefs.plist"]; f == nil || f.Source != "~/iCloud/iterm2/com.googlecode.iterm2.plist" || string(f.current) != "<plist>xml</plist>\n" {
 		t.Fatalf("iterm2 = %+v", f)

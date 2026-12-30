@@ -8,7 +8,6 @@ import {
   CircleX,
   Clock,
   Eye,
-  Code,
   Copy,
   Download,
   Search,
@@ -39,7 +38,6 @@ export const ICON_SM = { size: "1rem", strokeWidth: 2, "aria-hidden": true };
 // Category icons come from the page, not from scan.json (whose emoji the style doesn't use).
 const CATEGORY_ICONS = {
   dotfiles: Terminal,
-  vscode: Code,
   versions: Layers,
   globals: Package,
   fonts: Type,

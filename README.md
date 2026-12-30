@@ -2,7 +2,7 @@
 
 A developer environment inventory, health dashboard, and setup playbook generator for macOS.
 
-It scans dotfiles, VS Code extensions, runtimes (nvm, pyenv, uv, rbenv, Go, Rust, Bun,
+It scans dotfiles, runtimes (nvm, pyenv, uv, rbenv, Go, Rust, Bun,
 Deno), global packages, fonts, macOS defaults, SSH keys and background services, then shows what
 is outdated or likely left over, keeps your notes per item, and writes a bash script that would
 set up a new Mac the same way.
@@ -170,7 +170,7 @@ live scan and notes.
   review file has one `## A. Title (what's asked)` heading per decision, most urgent first; "5 min",
   "yes/no" or "by Dec 31" in the brackets becomes a label. Open pull requests come from the `gh`
   CLI, when it's installed and signed in, at most every 5 minutes.
-- **Setup playbook**: a bash script that reinstalls your Homebrew packages (from the saved Brewfile), VS Code extensions, macOS
+- **Setup playbook**: a bash script that reinstalls your Homebrew packages (from the saved Brewfile), macOS
   defaults and runtimes. Copy it or download it as a `.sh`.
 
 ## Configs (dotfiles)
@@ -178,8 +178,8 @@ live scan and notes.
 basecamp keeps copies of your configs in a **private** git repo cloned at
 `~/.basecamp/dotfiles` (override with `BASECAMP_DOTFILES_DIR`): shell rc files,
 git and SSH config, iTerm2 preferences (as XML, following its custom prefs folder),
-VS Code and Zed settings, the gh and Claude Code config, a generated `Brewfile`
-and the VS Code extension list, plus macOS and app settings. The list lives in
+Zed settings, the gh and Claude Code config and a generated `Brewfile`, plus macOS
+and app settings. The list lives in
 `cli/dotfiles.go`; the settings in `cli/dotfiles_prefs.go`.
 
 macOS settings (Dock and its apps, hot corners, Finder, keyboard, trackpad, mouse,
