@@ -1,7 +1,8 @@
 import { Fragment, useId, useRef, useState } from "react";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { Bell, ExternalLink, RefreshCw } from "lucide-react";
 import { Alert, Badge, ICON, ICON_SM, Modal, PageHead, Section } from "./components";
 import { timeAgo } from "./ConfigsView";
+import PhoneAlerts from "./PhoneAlerts";
 import { useReport } from "./useReport";
 
 // Devices page: everything seen on the home network. Data comes from the 15-minute check
@@ -262,10 +263,30 @@ export function DeviceDialog({ d, now, onClose, onSaved }) {
   );
 }
 
+function CheckProblems({ devices: { data, error }, checkFailed, now }) {
+  // A check that ran and failed says so itself.
+  const stale = data && !data.errors.length && now - Date.parse(data.checkedAt) > STALE_MS;
+  return (
+    <>
+      {checkFailed && <Alert tone="error">{checkFailed}</Alert>}
+      {error && <Alert tone={data ? "error" : "information"}>{error}</Alert>}
+      {stale && (
+        <Alert tone="warning">The checks have stopped. Look for com.basecamp-jobs on the Jobs page.</Alert>
+      )}
+      {data?.errors?.map((e) => (
+        <Alert key={e} tone="warning">
+          {e}.
+        </Alert>
+      ))}
+    </>
+  );
+}
+
 export default function DevicesView({ devices, now = Date.now() }) {
-  const { data, error, reload } = devices;
+  const { data, reload } = devices;
   const [sort, setSort] = useSort();
   const [open, setOpen] = useState(null);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(null);
 
@@ -285,8 +306,6 @@ export default function DevicesView({ devices, now = Date.now() }) {
   const all = data?.devices || [];
   const { joined, check, yours } = splitDevices(sortDevices(all, sort));
   const here = all.filter((d) => d.connected).length;
-  // A check that ran and failed says so itself.
-  const stale = data && !data.errors.length && now - Date.parse(data.checkedAt) > STALE_MS;
   const group = (title, list, sub) =>
     list.length > 0 && (
       <Section title={title} count={list.length} sub={sub}>
@@ -317,6 +336,10 @@ export default function DevicesView({ devices, now = Date.now() }) {
                   </option>
                 ))}
               </select>
+              <button className="btn interactive" onClick={() => setAlertsOpen(true)}>
+                <Bell {...ICON} />
+                Phone alerts
+              </button>
               <button className="btn interactive" onClick={checkNow} aria-busy={checking}>
                 <RefreshCw {...ICON} className={checking ? "spin" : undefined} />
                 Check now
@@ -324,16 +347,7 @@ export default function DevicesView({ devices, now = Date.now() }) {
             </>
           }
         />
-        {checkFailed && <Alert tone="error">{checkFailed}</Alert>}
-        {error && <Alert tone={data ? "error" : "information"}>{error}</Alert>}
-        {stale && (
-          <Alert tone="warning">The checks have stopped. Look for com.basecamp-jobs on the Jobs page.</Alert>
-        )}
-        {data?.errors?.map((e) => (
-          <Alert key={e} tone="warning">
-            {e}.
-          </Alert>
-        ))}
+        <CheckProblems devices={devices} checkFailed={checkFailed} now={now} />
         {data?.checkedAt && (
           <div className="cl-col">
             {group("New", joined, "Joined your network since the first check. Name the ones you recognize.")}
@@ -347,6 +361,7 @@ export default function DevicesView({ devices, now = Date.now() }) {
           </div>
         )}
       </div>
+      {alertsOpen && <PhoneAlerts onClose={() => setAlertsOpen(false)} />}
       {open && (
         <DeviceDialog
           key={open.id}

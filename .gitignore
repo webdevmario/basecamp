@@ -14,3 +14,7 @@ scan.json
 jobs.json
 jobs-state.json
 jobs-config.json
+
+# Phone alerts: the private key, the phones, the address
+push.json
+push-config.json

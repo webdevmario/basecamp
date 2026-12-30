@@ -22,6 +22,7 @@ import (
 //	GET  /jobs.json, /api/jobs/status   see jobs_http.go
 //	GET  /api/watch, POST /api/watch/*  what changed on this Mac (watch_http.go)
 //	GET/PATCH /api/devices, POST /api/devices/check  what is on the home network (devices_http.go)
+//	GET  /api/push, POST/DELETE /api/push/*  phone alerts (push_http.go)
 //	GET  /api/projects the git repos in the project folders (scan_projects.go)
 //	GET  /api/board    projects by whose move is next, from the user's notes (scan_board.go)
 //	GET  /*            the dashboard (webDir)
@@ -78,6 +79,7 @@ func runServe(addr, webDir, dataDir string) {
 	registerJobsRoutes(mux, dataDir)
 	registerWatchRoutes(mux, dataDir)
 	registerDevicesRoutes(mux, dataDir, startJobsCheck)
+	registerPushRoutes(mux, dataDir, newPushClient())
 	registerClaudeRoutes(mux, dataDir)
 	registerBoardRoutes(mux, dataDir)
 

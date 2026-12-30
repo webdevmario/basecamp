@@ -39,7 +39,8 @@ func runJobs(args []string) {
 		fmt.Fprintln(os.Stderr, "Checks every user LaunchAgent and the backups it makes, writes jobs.json, and notifies")
 		fmt.Fprintln(os.Stderr, "once when a job turns red. scripts/install-service.sh runs it every 15 minutes.")
 		fmt.Fprintln(os.Stderr, "It also notes what changed on this Mac: startup files, configuration profiles and protections.")
-		fmt.Fprintln(os.Stderr, "With -neighbors it also lists the devices on the home network, and notifies once when a new one joins.")
+		fmt.Fprintln(os.Stderr, "With -neighbors it also lists the devices on the home network, and notifies once when a new one joins,")
+		fmt.Fprintln(os.Stderr, "on this Mac and on phones with alerts on.")
 		fsFlags.PrintDefaults()
 	}
 	fsFlags.Parse(args)
@@ -52,8 +53,14 @@ func runJobs(args []string) {
 	if err := runWatch(dataDir, defaultWatchEnv(), send); err != nil {
 		fmt.Fprintln(os.Stderr, "Error checking what changed on this Mac:", err)
 	}
+	sendDevices := send
+	if *notify {
+		client := newPushClient()
+		sendWaitingPushes(dataDir, client, time.Now())
+		sendDevices = alertPhonesToo(dataDir, "/#devices", client, send)
+	}
 	if *neighbors {
-		if err := runDevices(dataDir, defaultDevicesEnv(os.Stdin), send); err != nil {
+		if err := runDevices(dataDir, defaultDevicesEnv(os.Stdin), sendDevices); err != nil {
 			fmt.Fprintln(os.Stderr, "Error checking the devices on the network:", err)
 		}
 	}

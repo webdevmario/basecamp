@@ -19,10 +19,12 @@ Mac (paths, hostnames, keys, dotfile contents).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
   Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public lists of makers), `devices_lookup.go` (the name each device gives, and whether it has a web page),
   `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_router.go` (each device's network, read from the router's page), `devices_http.go` (`/api/devices`).
+  Phone alerts: `push.go` (web push with the standard library: signing, encryption, sending), `push_store.go` (the phones, and the alerts waiting to be sent), `push_http.go` (`/api/push`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (PageHead, Section, Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
   `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page), `ChangesView.jsx` (Changes page), `DevicesView.jsx` (Devices page),
+  `PhoneAlerts.jsx` and `push.js` (the Phone alerts dialog; `web/public/sw.js` shows the alerts on the phone),
   `BoardView.jsx` (Board page), `markdown.jsx` (the little markdown it shows; React elements, never HTML).
 - Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
   scheduled tasks, settings, learned preferences, auto memory, each with its backup state) and
@@ -60,6 +62,11 @@ Mac (paths, hostnames, keys, dotfile contents).
   `devices-named.json` (names, and which are Mario's), and `makers-all.csv` is the three downloaded lists of makers in one file.
   Check now on the Devices page (`POST /api/devices/check`) has launchd start this same job, then waits for
   `devices.json` to be saved, because the server can't read the neighbor list itself (see Gotchas).
+- Phone alerts go straight from basecamp to Apple's and Google's push services, encrypted, so they see when an alert
+  is sent and to which phone, never what it says. A new device's notification goes to the Mac and to every phone;
+  one that can't be sent is tried again every 15 minutes for a day. `~/.basecamp/push.json` holds the private key,
+  the phones and the waiting alerts (0600). Phones need https: `tailscale serve` (tailnet only) gives basecamp its secure address,
+  and `~/.basecamp/push-config.json` (`{"address": "https://..."}`) tells the page what it is. Both stay on the Mac.
 - `GET /api/claude` feeds the Claude page (`/#claude`), read live (about 0.4 s).
 - Logs: `~/.basecamp/logs/<label>.log`.
 - Tailnet only: `tailnetOnly()` in `serve.go` answers 100.64.0.0/10, fd7a:115c:a1e0::/48 and loopback;
@@ -115,6 +122,9 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
   `install-service.sh` signs with the certificate named in `~/.basecamp/signing-identity` (on the Mac only; the
   name is personal, so never in this repo). It builds and signs before it stops the jobs, so a failure leaves
   the old copy running.
+- A phone that just turned alerts on can be refused as unknown (404 or 410) for a moment (Google's service, seen
+  2026-12-29). For its first 10 minutes that means try again; after that the phone is marked as stopped (`phoneGone`).
+- An iPhone or iPad only takes alerts for a page added to its Home Screen.
 - Real device names and addresses never go in this repo; the tests use made-up ones (`00:00:5e:...`).
 - `run()` in `helpers.go` kills any command after 60s (`commandTimeout`), so a hung tool (an
   `osascript` permission prompt) leaves that category short instead of hanging the scan.
@@ -193,8 +203,13 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   <steps>`. The 2026-12-11 walkthrough covers every screen; only the Configs checkbox (26px, inside a
   48px label) is flagged, by design.
 
-## Open work (as of 2026-12-29)
+## Open work (as of 2026-12-30)
 
+- **Phone alerts, step 1** (2026-12-30, branch `claude/phone-alerts`): new devices only, set up from Phone alerts on the
+  Devices page, with a test button. A real alert went through Google's service to a test browser; not yet tried on an
+  iPhone. To go live: add the secure address (`tailscale serve` on a free port), write `push-config.json`,
+  deploy, then turn it on from Mario's phone. Later, if Mario still wants them after a week of use: failed jobs and
+  changes on this Mac, then other apps (Borrowd) sending through basecamp.
 - **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
   Yours with columns. The list shows only name, status with network, and home address;
