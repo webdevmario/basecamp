@@ -32,14 +32,12 @@ type configEntry struct {
 	Keep func(env *dotEnv) func(rel string) bool
 	// PlistXML stores a plist as XML so it diffs as text.
 	PlistXML bool
-	// Generate builds the content (Brewfile, extension list). Generated entries
+	// Generate builds the content (such as the Brewfile). Generated entries
 	// are never restored over anything; restore prints how to apply them.
 	Generate func(env *dotEnv) ([]byte, error)
 	// RestoreHint is printed by restore for generated entries.
 	RestoreHint string
 }
-
-const vscodeUser = "Library/Application Support/Code/User"
 
 var configManifest = append([]configEntry{
 	{ID: "zshrc", Label: ".zshrc", Group: "Shell", Source: ".zshrc", RepoPath: "shell/.zshrc"},
@@ -63,12 +61,6 @@ var configManifest = append([]configEntry{
 	{ID: "iterm2", Label: "iTerm2 preferences", Group: "Terminal", Resolve: itermPrefsPath, RepoPath: "iterm2/com.googlecode.iterm2.plist", PlistXML: true},
 	{ID: "iterm2-dynamic", Label: "iTerm2 Dynamic Profiles", Group: "Terminal", Source: "Library/Application Support/iTerm2/DynamicProfiles", RepoPath: "iterm2/DynamicProfiles", Dir: true},
 
-	{ID: "vscode-settings", Label: "VS Code settings", Group: "Editors", Source: vscodeUser + "/settings.json", RepoPath: "vscode/settings.json"},
-	{ID: "vscode-keybindings", Label: "VS Code keybindings", Group: "Editors", Source: vscodeUser + "/keybindings.json", RepoPath: "vscode/keybindings.json"},
-	{ID: "vscode-mcp", Label: "VS Code MCP servers", Group: "Editors", Source: vscodeUser + "/mcp.json", RepoPath: "vscode/mcp.json"},
-	{ID: "vscode-snippets", Label: "VS Code snippets", Group: "Editors", Source: vscodeUser + "/snippets", RepoPath: "vscode/snippets", Dir: true},
-	{ID: "vscode-extensions", Label: "VS Code extensions", Group: "Editors", RepoPath: "vscode/extensions.txt", Generate: genVSCodeExtensions,
-		RestoreHint: "xargs -L1 code --install-extension < vscode/extensions.txt"},
 	{ID: "zed-settings", Label: "Zed settings", Group: "Editors", Source: ".config/zed/settings.json", RepoPath: "zed/settings.json"},
 	{ID: "zed-keymap", Label: "Zed keymap", Group: "Editors", Source: ".config/zed/keymap.json", RepoPath: "zed/keymap.json"},
 	{ID: "vimrc", Label: ".vimrc", Group: "Editors", Source: ".vimrc", RepoPath: "vim/.vimrc"},
@@ -329,9 +321,9 @@ func classify(f *configFile) {
 
 // ---- generated entries ----
 
-// genBrewfile dumps Homebrew taps, formulae and casks only. npm, uv, go and VS Code
-// entries depend on which tools are on PATH (a launchd job sees fewer than a shell),
-// so they would flip between saves; VS Code extensions have their own list.
+// genBrewfile dumps Homebrew taps, formulae and casks only. npm, uv and go entries
+// depend on which tools are on PATH (a launchd job sees fewer than a shell), so they
+// would flip between saves.
 func genBrewfile(env *dotEnv) ([]byte, error) {
 	out, err := env.Run("brew", "bundle", "dump", "--file=-", "--no-vscode", "--no-go", "--no-cargo", "--no-npm", "--no-uv", "--no-krew", "--no-flatpak", "--no-winget")
 	if err != nil {
@@ -342,19 +334,6 @@ func genBrewfile(env *dotEnv) ([]byte, error) {
 		return nil, fmt.Errorf("brew bundle dump failed: %v", err)
 	}
 	return out, nil
-}
-
-func genVSCodeExtensions(env *dotEnv) ([]byte, error) {
-	out, err := env.Run("code", "--list-extensions")
-	if err != nil {
-		return nil, nil // VS Code CLI not installed: nothing to save
-	}
-	lines := strings.Fields(string(out))
-	sort.Strings(lines)
-	if len(lines) == 0 {
-		return nil, nil
-	}
-	return []byte(strings.Join(lines, "\n") + "\n"), nil
 }
 
 // itermPrefsPath follows iTerm2's "load preferences from a custom folder" setting.

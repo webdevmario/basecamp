@@ -169,9 +169,8 @@ func isDevFont(name string) bool {
 func checkFontUsage(fontName string) string {
 	// Check common config files for font references
 	configFiles := map[string]string{
-		"~/Library/Application Support/Code/User/settings.json": "VS Code",
-		"~/.config/alacritty/alacritty.yml":                     "Alacritty",
-		"~/.config/kitty/kitty.conf":                            "Kitty",
+		"~/.config/alacritty/alacritty.yml": "Alacritty",
+		"~/.config/kitty/kitty.conf":        "Kitty",
 	}
 
 	// Check iTerm2 plist

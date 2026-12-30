@@ -82,7 +82,6 @@ func collectScan() ScanResult {
 		Meta: scanMeta(),
 		Categories: []Category{
 			scanDotfiles(),
-			scanVSCode(),
 			scanRuntimes(),
 			scanGlobalPackages(),
 			scanFonts(),

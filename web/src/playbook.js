@@ -31,19 +31,6 @@ export function generatePlaybook(data) {
     "",
   ];
 
-  const vscode = data.categories?.find((c) => c.id === "vscode");
-  if (vscode?.items) {
-    lines.push("# === VS Code Extensions ===");
-    vscode.items
-      .filter((i) => i.status !== "stale")
-      .forEach((ext) => {
-        // detail contains the extension ID (publisher.name or publisher.name@version)
-        const id = ext.detail?.split("@")[0] || ext.name;
-        lines.push(`code --install-extension ${id}`);
-      });
-    lines.push("");
-  }
-
   const macos = data.categories?.find((c) => c.id === "macos");
   if (macos?.items) {
     lines.push("# === macOS Defaults ===");

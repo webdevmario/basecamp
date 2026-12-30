@@ -63,9 +63,6 @@ func TestInventoryOutput(t *testing.T) {
 	if runtimeVersion("", "ruby") != "" || runtimeVersion("ruby", "ruby") != "" || runtimeVersion("deno 2.3 (stable)", "deno") != "2.3" {
 		t.Fatal("invalid runtime parse")
 	}
-	if extensionLine.MatchString("Warning: ignoring invalid option") || !extensionLine.MatchString("publisher.my-ext@1.2.3-beta.1") {
-		t.Fatal("invalid extension parse")
-	}
 }
 
 func TestIncompleteServices(t *testing.T) {
