@@ -14,6 +14,7 @@ import ChangesView, { useChanges, changesCount } from "./ChangesView";
 import DevicesView, { useDevices, devicesCount } from "./DevicesView";
 import JobsView, { useJobs, jobsCount } from "./JobsView";
 import ProjectsView, { useProjects, projectsCount } from "./ProjectsView";
+import PhoneAlerts from "./PhoneAlerts";
 import ClaudeView, { useClaude, claudeCount } from "./ClaudeView";
 
 // Fallback data for when no scan.json exists yet
@@ -31,6 +32,7 @@ const PAGES = {
   devices: "Devices",
   projects: "Projects",
   claude: "Claude",
+  alerts: "Phone alerts",
   configs: "Configs",
   playbook: "Setup playbook",
 };
@@ -260,7 +262,13 @@ export default function App() {
               />
             );
           })}
-          <div className="eyebrow">Backup and setup</div>
+          <div className="eyebrow">Settings and backup</div>
+          <NavItem
+            id="alerts"
+            label="Phone alerts"
+            current={view === "alerts"}
+            onClick={() => go("alerts")}
+          />
           <NavItem id="configs" label="Configs" current={view === "configs"} onClick={() => go("configs")} />
           <NavItem
             id="playbook"
@@ -303,6 +311,8 @@ export default function App() {
           <ProjectsView projects={projects} notes={notes} onOpenNote={setModalItem} />
         ) : view === "claude" ? (
           <ClaudeView claude={claude} onOpenConfigs={() => go("configs")} />
+        ) : view === "alerts" ? (
+          <PhoneAlerts />
         ) : view === "configs" ? (
           <ConfigsView />
         ) : error ? (

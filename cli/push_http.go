@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// PushReport is what the Phone alerts dialog shows. The phones' addresses and keys stay on this Mac.
+// PushReport is what the Phone alerts page shows. The phones' addresses and keys stay on this Mac.
 type PushReport struct {
 	PublicKey string      `json:"publicKey"`
 	Address   string      `json:"address"` // basecamp's https address, empty until push-config.json has it
@@ -32,7 +32,7 @@ type PushTestResult struct {
 
 const phoneNameMax = 40
 
-// registerPushRoutes serves the Phone alerts dialog. Changes need the X-Basecamp header.
+// registerPushRoutes serves the Phone alerts page. Changes need the X-Basecamp header.
 //
 //	GET    /api/push              the phones with alerts on, and what a phone needs to turn them on
 //	POST   /api/push/phones       {"name", "endpoint", "keys": {"p256dh", "auth"}} turns them on for one

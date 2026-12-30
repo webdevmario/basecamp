@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, CopyButton, Modal } from "./components";
+import { Bell } from "lucide-react";
+import { Alert, Badge, CopyButton, ICON, PageHead, Section } from "./components";
 import { phoneStep, removePhone, sendTest, thisPhone, turnOff, turnOn } from "./push";
 import { useReport } from "./useReport";
 
-// The Phone alerts dialog on the Devices page: turns alerts on for the phone it is open on, and lists the
-// phones that get them.
+// The Phone alerts page: turns alerts on for the phone it is open on, and lists the phones that get them.
+// One setting for all of basecamp, whatever the alerts are about.
 
 const day = (iso) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -15,6 +16,7 @@ function testMessage({ sent, failed }) {
 }
 
 function SecureAddress({ address, children }) {
+  const page = `${address}/#alerts`;
   if (!address) {
     return <p>Phones only take alerts from a secure address, and basecamp doesn't have one yet.</p>;
   }
@@ -22,20 +24,20 @@ function SecureAddress({ address, children }) {
     <>
       <p>{children}</p>
       <p className="alerts-address">
-        <a className="tap-link mono" href={address}>
-          {address}
+        <a className="tap-link mono" href={page}>
+          {page}
         </a>
       </p>
-      <CopyButton text={address} label="Copy address" />
+      <CopyButton text={page} label="Copy address" />
     </>
   );
 }
 
 /** What to do on this device to get alerts, or the button once nothing is in the way. */
-function ThisDevice({ step, address, on, busy, onTurnOn }) {
+function ThisDevice({ step, address, busy, onTurnOn }) {
   switch (step) {
     case "other-device":
-      return <SecureAddress address={address}>To add a phone, open this address on it:</SecureAddress>;
+      return <SecureAddress address={address}>Open this address on the phone:</SecureAddress>;
     case "plain-address":
       return (
         <SecureAddress address={address}>Open basecamp's secure address to turn alerts on:</SecureAddress>
@@ -45,7 +47,7 @@ function ThisDevice({ step, address, on, busy, onTurnOn }) {
         <ol className="alerts-steps">
           <li>In Safari, tap Share, then Add to Home Screen.</li>
           <li>Open basecamp from your Home Screen.</li>
-          <li>Come back to Phone alerts and turn them on.</li>
+          <li>In the menu, choose Phone alerts and turn them on.</li>
         </ol>
       );
     case "unsupported":
@@ -56,11 +58,9 @@ function ThisDevice({ step, address, on, busy, onTurnOn }) {
       );
     default:
       return (
-        !on && (
-          <button className="btn btn-primary interactive" aria-busy={busy} onClick={onTurnOn}>
-            Turn on alerts
-          </button>
-        )
+        <button className="btn btn-primary interactive" aria-busy={busy} onClick={onTurnOn}>
+          Turn on alerts
+        </button>
       );
   }
 }
@@ -68,7 +68,7 @@ function ThisDevice({ step, address, on, busy, onTurnOn }) {
 function PhoneRow({ phone, here, busy, onRemove }) {
   const turnsOff = here && !phone.stopped;
   return (
-    <li className="alerts-phone">
+    <li className="alerts-phone row">
       <div style={{ minWidth: 0 }}>
         <div className="item-name">
           {phone.name} {here && <Badge>This phone</Badge>}
@@ -98,41 +98,51 @@ export function PhoneAlertsBody({ report, step, here, busy, message, onTurnOn, o
   const phones = data?.phones || [];
   const on = phones.some((p) => p.id === here && !p.stopped);
   return (
-    <div className="modal-body alerts-body">
-      {error && <Alert tone="error">{error}</Alert>}
-      {message && <Alert tone={message.tone}>{message.text}</Alert>}
-      <p className="weak">Tells you on your phone when a new device joins your network.</p>
-      {data && (
-        <div>
-          <ThisDevice step={step} address={data.address} on={on} busy={busy === "on"} onTurnOn={onTurnOn} />
-        </div>
-      )}
-      {phones.length > 0 && (
-        <div>
-          <h3 className="label">Phones</h3>
-          <ul className="alerts-phones">
-            {phones.map((p) => (
-              <PhoneRow
-                key={p.id}
-                phone={p}
-                here={p.id === here}
-                busy={busy === p.id}
-                onRemove={() => onRemove(p.id)}
-              />
-            ))}
-          </ul>
-          {phones.some((p) => !p.stopped) && (
+    <div className="slide-in page">
+      <PageHead
+        title="Phone alerts"
+        sub="Tells you on your phone when a new device joins your network."
+        actions={
+          phones.some((p) => !p.stopped) && (
             <button className="btn interactive" aria-busy={busy === "test"} onClick={onTest}>
+              <Bell {...ICON} />
               Send test
             </button>
+          )
+        }
+      />
+      {error && <Alert tone="error">{error}</Alert>}
+      {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {data && (
+        <div className="cl-col">
+          {!on && (
+            <Section title={step === "other-device" ? "Add a phone" : "This phone"}>
+              <div className="alerts-setup">
+                <ThisDevice step={step} address={data.address} busy={busy === "on"} onTurnOn={onTurnOn} />
+              </div>
+            </Section>
           )}
+          <Section title="Phones" count={phones.length}>
+            {phones.length === 0 && <div className="empty">No phones yet.</div>}
+            <ul className="alerts-phones">
+              {phones.map((p) => (
+                <PhoneRow
+                  key={p.id}
+                  phone={p}
+                  here={p.id === here}
+                  busy={busy === p.id}
+                  onRemove={() => onRemove(p.id)}
+                />
+              ))}
+            </ul>
+          </Section>
         </div>
       )}
     </div>
   );
 }
 
-export default function PhoneAlerts({ onClose }) {
+export default function PhoneAlerts() {
   const report = useReport("/api/push");
   const [step, setStep] = useState(() => phoneStep(window));
   const [here, setHere] = useState(null); // this phone's id
@@ -159,21 +169,19 @@ export default function PhoneAlerts({ onClose }) {
   };
 
   return (
-    <Modal title="Phone alerts" onClose={onClose}>
-      <PhoneAlertsBody
-        report={report}
-        step={step}
-        here={here}
-        busy={busy}
-        message={message}
-        onTurnOn={() =>
-          run("on", async () => {
-            setHere(await turnOn(report.data.publicKey));
-          })
-        }
-        onRemove={(id) => run(id, () => (id === here ? turnOff(id) : removePhone(id)))}
-        onTest={() => run("test", async () => testMessage(await sendTest()))}
-      />
-    </Modal>
+    <PhoneAlertsBody
+      report={report}
+      step={step}
+      here={here}
+      busy={busy}
+      message={message}
+      onTurnOn={() =>
+        run("on", async () => {
+          setHere(await turnOn(report.data.publicKey));
+        })
+      }
+      onRemove={(id) => run(id, () => (id === here ? turnOff(id) : removePhone(id)))}
+      onTest={() => run("test", async () => testMessage(await sendTest()))}
+    />
   );
 }

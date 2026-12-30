@@ -126,7 +126,7 @@ live scan and notes.
   can't see what a device does or block it. Makers come from the public IEEE list (5.4 MB, downloaded
   whole every 90 days), so no address leaves the Mac. macOS has to allow basecamp under System Settings >
   Privacy & Security > Local Network. A phone that changes its private address shows up as new.
-- **Phone alerts** (a button on Devices): the same notification on your phone. Phones only take alerts from an
+- **Phone alerts** (`/#alerts`): the notification about a new device, on your phone too. Phones only take alerts from an
   https address, for example from `tailscale serve`; put it in `~/.basecamp/push-config.json` as
   `{"address": "https://..."}`. An iPhone or iPad also needs basecamp on its Home Screen. Alerts are encrypted and go
   through Apple's or Google's push service, which sees when one is sent and to which phone, not what it says.

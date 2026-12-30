@@ -24,7 +24,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
   `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page), `ChangesView.jsx` (Changes page), `DevicesView.jsx` (Devices page),
-  `PhoneAlerts.jsx` and `push.js` (the Phone alerts dialog; `web/public/sw.js` shows the alerts on the phone),
+  `PhoneAlerts.jsx` and `push.js` (Phone alerts page, `/#alerts`; `web/public/sw.js` shows the alerts on the phone),
   `BoardView.jsx` (Board page), `markdown.jsx` (the little markdown it shows; React elements, never HTML).
 - Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
   scheduled tasks, settings, learned preferences, auto memory, each with its backup state) and
@@ -205,8 +205,8 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-30)
 
-- **Phone alerts, step 1** (live 2026-12-30, PR 46): new devices only, set up from Phone alerts on the Devices page,
-  with a test button. The secure address is `tailscale serve` on port 8466 (tailnet only). A real alert went through
+- **Phone alerts, step 1** (live 2026-12-30, PR 46): new devices only, with a test button. Set up on its own
+  page under Settings and backup, not inside Devices: it is one setting for all of basecamp (Mario, 2026-12-30). The secure address is `tailscale serve` on port 8466 (tailnet only). A real alert went through
   Google's service to a test browser; not yet tried on a phone. Next: Mario turns it on from his phone and sends a
   test. After a week of use, if he wants more: failed jobs and changes on this Mac, then other apps (Borrowd)
   sending through basecamp.
