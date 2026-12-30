@@ -23,12 +23,14 @@ import (
 // Two files, one writer each, so the check and the server never overwrite each other:
 //
 //	devices.json        every device seen so far (the check writes it)
-//	devices-named.json  the names the user gave and which devices are theirs (the server writes it)
+//	devices-named.json  the names the user gave, which devices are theirs and which are the same one
+//	                    (the server writes it)
 
 const thisMacID = "this-mac"
 
 // seenDevice is one device, known by its hardware address, or by its home address behind an extender
-// (devices_extender.go). This Mac has several and gets one entry.
+// (devices_extender.go). This Mac has several and gets one entry. Another device with several gets one
+// for each, joined through SameAs (devices_same.go).
 type seenDevice struct {
 	MAC       string     `json:"mac"` // empty when an extender hides it
 	IP        string     `json:"ip"`
@@ -42,6 +44,9 @@ type seenDevice struct {
 	LastSeen  string     `json:"lastSeen"`
 	Baseline  bool       `json:"baseline,omitempty"` // already there at the very first check
 	Notified  bool       `json:"notified,omitempty"`
+	SameAs    string     `json:"sameAs,omitempty"` // the device this is another address of
+	Beside    string     `json:"beside,omitempty"` // since when both have been here at once
+	Apart     bool       `json:"apart,omitempty"`  // they stayed, so it is another device with the same name
 }
 
 type devicesSnapshot struct {
@@ -60,6 +65,7 @@ type namedDevice struct {
 
 type devicesNamed struct {
 	Devices map[string]namedDevice `json:"devices"`
+	SameAs  map[string]string      `json:"sameAs,omitempty"` // what the user joined, or took out ("")
 }
 
 // homeNetwork is the network behind the router.
@@ -144,10 +150,13 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 	}
 	addDetails(env, home, &snap)
 	addLinks(env, home, &snap)
+	wait := matchDevices(&snap, named, env.Now)
 
 	var fresh []string
 	for id, d := range snap.Devices {
-		if !d.Baseline && !d.Notified && !d.Router && id != thisMacID && !named.Devices[id].Mine {
+		_, chosen := named.SameAs[id] // the user has seen it
+		if !d.Baseline && !d.Notified && !d.Router && id != thisMacID && !named.Devices[id].Mine &&
+			!chosen && !wait[id] && named.owner(id, snap.Devices) == id {
 			fresh = append(fresh, id)
 		}
 	}

@@ -1004,6 +1004,27 @@ pre.code {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.dev-same {
+  width: 100%;
+  margin-bottom: 1.5rem;
+  font-family: inherit;
+}
+.dev-addresses {
+  margin-bottom: 1.5rem;
+}
+.dev-addresses ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dev-addresses li {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 4rem;
+  border-top: 1px solid var(--stroke-weak);
+}
 /* Phone alerts page */
 .alerts-setup {
   padding: 1.25rem 1.5rem;

@@ -5,6 +5,7 @@ import DevicesView, {
   deviceName,
   deviceNetwork,
   devicesCount,
+  matchable,
   sortDevices,
   splitDevices,
 } from "../DevicesView";
@@ -29,8 +30,10 @@ const device = (id, extra) => ({
 const report = (devices, extra) => ({ checkedAt: "2026-01-05T09:50:00Z", devices, errors: [], ...extra });
 const html = (data, error = null) =>
   renderToStaticMarkup(<DevicesView devices={{ data, error, reload() {} }} now={NOW} />);
-const dialog = (d) =>
-  renderToStaticMarkup(<DeviceDialog d={d} now={NOW} onClose={() => {}} onSaved={() => {}} />);
+const dialog = (d, devices) =>
+  renderToStaticMarkup(
+    <DeviceDialog d={d} devices={devices} now={NOW} onClose={() => {}} onSaved={() => {}} />,
+  );
 
 test("the sidebar counts devices not marked as yours, and warns only about new ones", () => {
   expect(devicesCount({ data: null })).toBeNull();
@@ -165,4 +168,37 @@ test("the page can check now and sort", () => {
   const out = html(report([device("a")]));
   expect(out).toContain("Check now");
   expect(out).toContain("Sort by name");
+});
+
+test("a device that isn't yours can be matched to one that is", () => {
+  const list = [
+    device("tv", { name: "TV", mine: true }),
+    device("phone", { name: "Phone", mine: true }),
+    device("router", { kind: "router", mine: true }),
+    device("other", { name: "Neighbor" }),
+  ];
+  expect(matchable(list, device("a")).map((d) => d.id)).toEqual(["phone", "tv"]);
+  expect(dialog(device("a"), list)).toContain("Is it one you already have?");
+  expect(dialog(list[0], list)).not.toContain("Is it one you already have?");
+  expect(dialog(device("a"), [device("a")])).not.toContain("Is it one you already have?");
+});
+
+test("a device with several addresses lists them, and all but the first can be separated", () => {
+  const address = (id, ip, extra) => ({
+    id,
+    ip,
+    mac: "",
+    extender: false,
+    connected: false,
+    lastSeen: "2026-01-05T09:00:00Z",
+    ...extra,
+  });
+  const first = address("a", "10.0.0.20");
+  const out = dialog(
+    device("a", { mine: true, addresses: [first, address("b", "10.0.0.40", { extender: true })] }),
+  );
+  expect(out).toContain('aria-label="Separate 10.0.0.40"');
+  expect(out).not.toContain('aria-label="Separate 10.0.0.20"');
+  expect(out).toContain("Wi-Fi extender");
+  expect(dialog(device("a", { mine: true, addresses: [first] }))).not.toContain("Separate");
 });

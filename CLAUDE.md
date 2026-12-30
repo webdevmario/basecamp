@@ -18,7 +18,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
   Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public lists of makers), `devices_lookup.go` (the name each device gives, and whether it has a web page),
-  `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_router.go` (each device's network, read from the router's page), `devices_http.go` (`/api/devices`).
+  `devices_same.go` (joining the addresses one device uses), `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_router.go` (each device's network, read from the router's page), `devices_http.go` (`/api/devices`).
   Phone alerts: `push.go` (web push with the standard library: signing, encryption, sending), `push_store.go` (the phones, and the alerts waiting to be sent), `push_http.go` (`/api/push`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (PageHead, Section, Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
@@ -107,11 +107,18 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
   addresses on one hardware address count as an extender (it is remembered in `devices.json`), and the devices
   behind it are listed by home address, with no hardware address or maker. A device that moves behind the extender
   keeps its entry and name if its home address stays the same (seen there within a week). The other way round it
-  goes by its own hardware address, so it usually gets a new entry and a notification: matching by home address
-  there put names on the wrong device. Known limits: behind the extender, a stranger that gets a known device's
+  goes by its own hardware address and gets a new entry: matching by home address
+  there put names on the wrong device. The name it gives can still join the two (next point). Known limits: behind the extender, a stranger that gets a known device's
   home address passes for it; a device that joins in the very check that first recognizes an extender isn't
   announced; an extender's second hardware address looks like one new device until three devices use it; and one
   device with three home addresses counts as an extender for good.
+- One device, several addresses: `devices.json` keeps an entry per address, and `owner()` (`devices_same.go`) says which
+  device it belongs to. The report groups them, so nothing is merged and separating gives back what was there. The
+  user's choice (`sameAs` in `devices-named.json`) beats the check's (`sameAs` in `devices.json`). The check joins only
+  on the name a device gives, only to one marked as Mario's, never on common names. While both addresses are connected
+  the alert waits, because the Mac keeps an old address in its list for 20 minutes; after 25 minutes together they are two
+  devices and it alerts. Known limits: a visitor's device with the same name passes for his while his is away, and an
+  extender address that joined passes for that device if something else gets it later.
 - Test programs that touch the network each add their own entry to System Settings > Local Network. Test with
   the installed basecamp instead.
 - Without a certificate, every install changes the binary's signature, so macOS asks again whether basecamp may read `~/Documents`
@@ -207,9 +214,10 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 - **Phone alerts, step 1** (live 2026-12-30, PR 46): new devices only, with a test button. Set up on its own
   page under Settings and backup, not inside Devices: it is one setting for all of basecamp (Mario, 2026-12-30). The secure address is `tailscale serve` on port 8466 (tailnet only). A real alert went through
-  Google's service to a test browser; not yet tried on a phone. Next: Mario turns it on from his phone and sends a
-  test. After a week of use, if he wants more: failed jobs and changes on this Mac, then other apps (Borrowd)
+  Google's service to a test browser, and Mario's iPhone is signed up and works (2026-12-30). After a week of use, if he wants more: failed jobs and changes on this Mac, then other apps (Borrowd)
   sending through basecamp.
+- **One row per device** (2026-12-30, branch `claude/devices-one-row`): a device that comes back under another address
+  joins its row by name, or Mario picks it in Details ("Is it one you already have?"). See Gotchas.
 - **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
   Yours with columns. The list shows only name, status with network, and home address;

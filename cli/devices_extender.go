@@ -41,7 +41,8 @@ func learnExtenders(snap *devicesSnapshot, behind []seenDevice, named devicesNam
 //
 // A device that moves behind an extender keeps its entry, and so its name, as long as it keeps its home
 // address. The other way round is never guessed: a hardware address not seen before gets an entry of
-// its own, so a stranger can't take over a name.
+// its own, so a stranger can't take over a name. matchDevices (devices_same.go) then looks at the name
+// the device gives.
 func recordDevices(snap *devicesSnapshot, found map[string]seenDevice, behind []seenDevice, stoodFor map[string]seenDevice, now time.Time) {
 	first := !snap.Started
 	at := fmtTime(now)
