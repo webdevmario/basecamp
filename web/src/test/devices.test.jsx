@@ -1,6 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import DevicesView, { DeviceDialog, deviceName, devicesCount, splitDevices } from "../DevicesView";
+import DevicesView, {
+  DeviceDialog,
+  deviceName,
+  devicesCount,
+  sortDevices,
+  splitDevices,
+} from "../DevicesView";
 
 const NOW = Date.parse("2026-01-05T10:00:00Z");
 const device = (id, extra) => ({
@@ -42,17 +48,32 @@ test("a device is called by its name, then its kind, then its maker", () => {
   expect(deviceName(device("a"))).toBe("Unknown device");
 });
 
-test("devices are split into new, to check and yours, and one just named keeps its place", () => {
+test("devices are split into new, to check and yours, and one just named is with yours", () => {
   const list = [
     device("old"),
     device("mine", { mine: true }),
     device("new", { new: true, baseline: false }),
     device("named", { mine: true, baseline: false }),
   ];
-  const ids = (saved) =>
-    Object.fromEntries(Object.entries(splitDevices(list, saved)).map(([k, v]) => [k, v.map((d) => d.id)]));
-  expect(ids(["named"])).toEqual({ joined: ["new", "named"], check: ["old"], yours: ["mine"] });
-  expect(ids([])).toEqual({ joined: ["new"], check: ["old"], yours: ["mine", "named"] });
+  const ids = Object.fromEntries(Object.entries(splitDevices(list)).map(([k, v]) => [k, v.map((d) => d.id)]));
+  expect(ids).toEqual({ joined: ["new"], check: ["old"], yours: ["mine", "named"] });
+});
+
+test("devices sort by address, name, last seen or newest", () => {
+  const list = [
+    device("1", { name: "TV", connected: false, lastSeen: "2026-01-03T10:00:00Z" }),
+    device("2", { name: "Camera 10", firstSeen: "2026-01-04T10:00:00Z" }),
+    device("3", { name: "camera 2", connected: false, lastSeen: "2026-01-04T10:00:00Z" }),
+    device("4", { name: "Bridge" }),
+  ];
+  const ids = (sort) =>
+    sortDevices(list, sort)
+      .map((d) => d.id)
+      .join("");
+  expect(ids("address")).toBe("1234");
+  expect(ids("name")).toBe("4321");
+  expect(ids("seen")).toBe("2431");
+  expect(ids("newest")).toBe("2134");
 });
 
 test("only groups with devices in them show, and an empty list to check says so", () => {
@@ -112,10 +133,15 @@ test("only a device marked as yours can be unmarked, never the router", () => {
   expect(dialog(device("a", { mine: true, kind: "router" }))).not.toContain("Not mine");
 });
 
-test("a device behind an extender says so, and only shows a hardware address of its own", () => {
-  const out = html(report([device("a", { extender: true, mac: "" })]));
-  expect(out).toContain("Behind a Wi-Fi extender");
-  expect(out).not.toContain("00:00:5e");
-  expect(html(report([device("a", { extender: true })]))).toContain("Through a Wi-Fi extender");
+test("only the details say that a device is behind an extender", () => {
+  const hidden = device("a", { extender: true, mac: "" });
+  expect(html(report([hidden]))).not.toContain("extender");
+  expect(html(report([device("a", { extender: true })]))).not.toContain("extender");
+  expect(dialog(hidden)).toContain("A Wi-Fi extender");
+});
+
+test("the page can check now and sort", () => {
+  const out = html(report([device("a")]));
   expect(out).toContain("Check now");
+  expect(out).toContain("Sort by name");
 });

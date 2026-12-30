@@ -994,6 +994,9 @@ pre.code {
 .dev-ip {
   color: var(--text-strong);
 }
+.dev-sort {
+  font-family: inherit;
+}
 .a-seen {
   grid-area: seen;
 }

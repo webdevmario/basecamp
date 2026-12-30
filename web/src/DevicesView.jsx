@@ -31,17 +31,58 @@ export function deviceName(d) {
   return d.maker ? `${d.maker} device` : "Unknown device";
 }
 
-/**
- * The page's three groups: joined since the first check, there from the start and not yours yet, and
- * yours. Devices saved on this visit stay where they were until the page is left.
- */
-export function splitDevices(devices, saved) {
-  const left = devices.filter((d) => !d.mine || saved.includes(d.id));
+/** The page's three groups: joined since the first check, there from the start and not yours yet, and yours. */
+export function splitDevices(devices) {
+  const left = devices.filter((d) => !d.mine);
   return {
     joined: left.filter((d) => !d.baseline),
     check: left.filter((d) => d.baseline),
-    yours: devices.filter((d) => !left.includes(d)),
+    yours: devices.filter((d) => d.mine),
   };
+}
+
+const byName = (a, b) => deviceName(a).localeCompare(deviceName(b), "en", { numeric: true });
+
+// The report comes in address order, and sorting keeps that order for ties.
+const SORTS = {
+  address: { label: "Sort by address", compare: () => 0 },
+  name: { label: "Sort by name", compare: byName },
+  seen: {
+    label: "Sort by last seen",
+    compare: (a, b) =>
+      b.connected - a.connected || (a.connected ? 0 : Date.parse(b.lastSeen) - Date.parse(a.lastSeen)),
+  },
+  newest: {
+    label: "Sort by newest",
+    compare: (a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen),
+  },
+};
+
+export function sortDevices(devices, sort) {
+  return [...devices].sort(SORTS[sort].compare);
+}
+
+const SORT_KEY = "basecamp-devices-sort";
+
+/** The chosen order, remembered in this browser. */
+function useSort() {
+  const [sort, setSort] = useState(() => {
+    try {
+      const kept = localStorage.getItem(SORT_KEY);
+      return Object.hasOwn(SORTS, kept) ? kept : "address";
+    } catch {
+      return "address";
+    }
+  });
+  const change = (next) => {
+    setSort(next);
+    try {
+      localStorage.setItem(SORT_KEY, next);
+    } catch {
+      // localStorage full or unavailable: the order lasts for this visit
+    }
+  };
+  return [sort, change];
 }
 
 const day = (iso) =>
@@ -84,7 +125,6 @@ function DeviceRow({ d, now, onOpen }) {
     name !== `${d.maker} device` && d.maker,
     !d.mine && d.called && `Calls itself ${d.called}`,
     !d.mine && d.private && "Hides its maker",
-    d.extender && d.mac && "Through a Wi-Fi extender",
   ].filter(Boolean);
   return (
     <div className="dev-grid row">
@@ -101,13 +141,18 @@ function DeviceRow({ d, now, onOpen }) {
       </div>
       <div className="a-addr weak tiny">
         <div className="mono dev-ip">{d.ip}</div>
-        {d.mac ? <div className="mono">{d.mac}</div> : d.extender && <div>Behind a Wi-Fi extender</div>}
+        {d.mac && <div className="mono">{d.mac}</div>}
       </div>
       <div className="a-seen weak tiny">
         <span className="dev-label">First seen </span>
         {day(d.firstSeen)}
       </div>
-      <button className="a-act btn interactive" aria-label={`Details for ${name}, ${d.ip}`} onClick={onOpen}>
+      <button
+        id={`device-${d.id}`}
+        className="a-act btn interactive"
+        aria-label={`Details for ${name}, ${d.ip}`}
+        onClick={onOpen}
+      >
         Details
       </button>
     </div>
@@ -151,7 +196,7 @@ export function DeviceDialog({ d, now, onClose, onSaved }) {
     setFailed(null);
     try {
       await saveDevice({ id: d.id, ...change });
-      await onSaved(change);
+      await onSaved();
       onClose();
     } catch (err) {
       setFailed(err.message);
@@ -219,7 +264,7 @@ export function DeviceDialog({ d, now, onClose, onSaved }) {
 
 export default function DevicesView({ devices, now = Date.now() }) {
   const { data, error, reload } = devices;
-  const [saved, setSaved] = useState([]); // named on this visit
+  const [sort, setSort] = useSort();
   const [open, setOpen] = useState(null);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(null);
@@ -238,7 +283,7 @@ export default function DevicesView({ devices, now = Date.now() }) {
   };
 
   const all = data?.devices || [];
-  const { joined, check, yours } = splitDevices(all, saved);
+  const { joined, check, yours } = splitDevices(sortDevices(all, sort));
   const here = all.filter((d) => d.connected).length;
   // A check that ran and failed says so itself.
   const stale = data && !data.errors.length && now - Date.parse(data.checkedAt) > STALE_MS;
@@ -259,10 +304,24 @@ export default function DevicesView({ devices, now = Date.now() }) {
           title="Devices"
           sub={data?.checkedAt && `Checked ${timeAgo(data.checkedAt, now)} · ${here} on your network now`}
           actions={
-            <button className="btn interactive" onClick={checkNow} aria-busy={checking}>
-              <RefreshCw {...ICON} className={checking ? "spin" : undefined} />
-              Check now
-            </button>
+            <>
+              <select
+                className="select dev-sort"
+                aria-label="Sort devices"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+              >
+                {Object.entries(SORTS).map(([key, { label }]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <button className="btn interactive" onClick={checkNow} aria-busy={checking}>
+                <RefreshCw {...ICON} className={checking ? "spin" : undefined} />
+                Check now
+              </button>
+            </>
           }
         />
         {checkFailed && <Alert tone="error">{checkFailed}</Alert>}
@@ -294,9 +353,10 @@ export default function DevicesView({ devices, now = Date.now() }) {
           d={open}
           now={now}
           onClose={() => setOpen(null)}
-          onSaved={async (change) => {
-            if (change.mine && !open.mine) setSaved((s) => [...s, open.id]);
+          onSaved={async () => {
             await reload();
+            // The row may be in another group now: focus follows it there, without scrolling
+            setTimeout(() => document.getElementById(`device-${open.id}`)?.focus({ preventScroll: true }));
           }}
         />
       )}

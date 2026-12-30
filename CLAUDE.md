@@ -197,7 +197,8 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 - **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
-  Yours with columns. In the Address column the home address is bright and the hardware address quiet, each on one line.
+  Yours with columns. In the Address column the home address is bright and the hardware address quiet, each on one line. A device named or marked as yours
+  moves to Yours right away, the extender is only mentioned in Details, and the list can be sorted (Mario, 2026-12-29).
 - **Device details** (live 2026-12-29, PR 39): each row's button opens Details, with the name the device gives
   itself (its own Bonjour answer first, then the router's), the maker from the IEEE's lists for small makers too,
   and a link to the device's own page. The lookups work from the signed basecamp under launchd (checked live).
