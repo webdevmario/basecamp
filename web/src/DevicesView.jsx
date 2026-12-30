@@ -121,6 +121,7 @@ const LIST_HEAD = (
 
 function DeviceRow({ d, now, onOpen }) {
   const name = deviceName(d);
+  const network = deviceNetwork(d);
   const about = [
     name !== `${d.maker} device` && d.maker,
     !d.mine && d.called && `Calls itself ${d.called}`,
@@ -138,6 +139,7 @@ function DeviceRow({ d, now, onOpen }) {
         ) : (
           <Badge>Last seen {timeAgo(d.lastSeen, now)}</Badge>
         )}
+        {d.connected && network && <div className="weak tiny">{network}</div>}
       </div>
       <div className="a-addr weak tiny">
         <div className="mono dev-ip">{d.ip}</div>
@@ -159,6 +161,13 @@ function DeviceRow({ d, now, onOpen }) {
   );
 }
 
+/** The network a device is on: "Example, 5 GHz", "Wired" or "Wi-Fi extender". Empty when the router doesn't say. */
+export function deviceNetwork(d) {
+  if (d.extender) return "Wi-Fi extender";
+  if (d.wired) return "Wired";
+  return [d.network, d.band].filter(Boolean).join(", ");
+}
+
 /** What basecamp knows about a device, as [label, value]. What it hides says so; the rest is left out. */
 function deviceFacts(d, now) {
   const maker = d.maker || (d.private && "Hidden, as on most phones, tablets and laptops");
@@ -169,7 +178,7 @@ function deviceFacts(d, now) {
     ["Maker", maker],
     ["Home address", d.ip],
     ["Hardware address", mac],
-    ["Connects through", d.extender && "A Wi-Fi extender"],
+    [d.connected ? "Network" : "Last network", deviceNetwork(d)],
     ["First seen", day(d.firstSeen)],
     [
       "Its own page",

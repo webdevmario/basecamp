@@ -18,7 +18,7 @@ Mac (paths, hostnames, keys, dotfile contents).
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
   Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public lists of makers), `devices_lookup.go` (the name each device gives, and whether it has a web page),
-  `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_http.go` (`/api/devices`).
+  `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_router.go` (each device's network, read from the router's page), `devices_http.go` (`/api/devices`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (PageHead, Section, Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
@@ -198,7 +198,11 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 - **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
   Yours with columns. In the Address column the home address is bright and the hardware address quiet, each on one line. A device named or marked as yours
-  moves to Yours right away, the extender is only mentioned in Details, and the list can be sorted (Mario, 2026-12-29).
+  moves to Yours right away, the extender shows only as a quiet network line, and the list can be sorted (Mario, 2026-12-29).
+- **Network and frequency** (2026-12-29, branch `claude/devices-network`): under On now, each device says which Wi-Fi
+  network and frequency it is on, or Wired. It comes from the AT&T router's own device page (`/cgi-bin/devices.ha`, no
+  sign-in, read-only), matched by hardware address; another router answers 404 and nothing is shown. Devices behind the
+  extender say "Wi-Fi extender" with no frequency, because their hardware address is hidden.
 - **Device details** (live 2026-12-29, PR 39): each row's button opens Details, with the name the device gives
   itself (its own Bonjour answer first, then the router's), the maker from the IEEE's lists for small makers too,
   and a link to the device's own page. The lookups work from the signed basecamp under launchd (checked live).

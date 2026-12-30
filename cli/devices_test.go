@@ -61,6 +61,7 @@ func newFakeNetwork(t *testing.T) *fakeNetwork {
 		Neighbors: func() ([]neighbor, error, error) { return f.list, f.wakeErr, nil },
 		GetMakers: func() ([]byte, error) { f.downloads++; return []byte(makersCSV), f.makersErr },
 		LookUp:    func(netip.Addr, []string) map[string]deviceDetails { return f.details },
+		Links:     func(netip.Addr) (map[string]deviceLink, error) { return nil, nil },
 	}
 	return f
 }
