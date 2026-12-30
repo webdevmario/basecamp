@@ -94,6 +94,15 @@ test("the list leaves a named device's maker to its details", () => {
   expect(html(report([device("a", { maker: "Example Networks" })]))).toContain("Example Networks device");
 });
 
+test("the hardware address and first seen are only in the details", () => {
+  const list = html(report([device("a")]));
+  expect(list).toContain("10.0.0.20");
+  for (const text of ["00:00:5e:00:00:20", "First seen", "Jan 2, 2026"]) {
+    expect(list).not.toContain(text);
+    expect(dialog(device("a"))).toContain(text);
+  }
+});
+
 test("the page shows hidden makers and devices that left", () => {
   const out = html(
     report([device("a", { private: true, new: true, baseline: false }), device("b", { connected: false })]),
