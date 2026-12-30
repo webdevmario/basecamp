@@ -1,5 +1,15 @@
-import { useState } from "react";
-import { Alert, Badge, PageHead, Section } from "./components";
+import { Fragment, useEffect, useRef, useState } from "react";
+import {
+  acceptedText,
+  changeSummary,
+  changeTitle,
+  editTitle,
+  itemFacts,
+  settingText,
+  shorten,
+  wordDiff,
+} from "./changeText";
+import { Alert, Badge, Modal, PageHead, Section } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { useReport } from "./useReport";
 
@@ -33,6 +43,7 @@ const STATUS = {
 };
 
 const STALE_MS = 45 * 60_000; // three missed checks
+const HISTORY_SHOWN = 5;
 
 export function useChanges() {
   return useReport("/api/watch", {
@@ -49,20 +60,6 @@ export function changesCount(changes) {
 
 const key = (c) => `${c.id}|${c.fingerprint}`;
 
-/** Accepted rows stay where they were until the page is left: protections first, then by id. */
-export function reviewRows(pending, accepted) {
-  const waiting = new Set(pending.map(key));
-  const rows = [...pending, ...accepted.filter((c) => !waiting.has(key(c)))];
-  const rank = (c) => (c.kind === "off" ? 0 : 1);
-  return rows.sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
-
-export function changeTitle(c) {
-  if (c.kind === "off") return "Turned off";
-  const what = c.group === "profile" ? "configuration profile" : "startup item";
-  return `${c.kind === "new" ? "New" : "Changed"} ${what}`;
-}
-
 const post = async (path, body) => {
   const r = await fetch(path, {
     method: "POST",
@@ -74,61 +71,141 @@ const post = async (path, body) => {
   if (!r.ok) throw new Error(`That wasn't saved (basecamp answered ${r.status}). Try again.`);
 };
 
-function ChangeRow({ c, accepted, canUndo, busy, onAccept, onUndo }) {
-  const protection = PROTECTIONS[c.id.replace("protection:", "")];
+function DiffLine({ sign, label, parts }) {
+  const Tag = sign === "+" ? "ins" : "del";
   return (
-    <div className="cl-grid chg-grid row">
+    <div className={`chg-line ${sign === "+" ? "now" : "was"}`}>
+      <span aria-hidden="true">{sign}</span>
+      <span className="sr-only">{label}: </span>
+      <span className="chg-text">
+        {/* oxlint-disable react/no-array-index-key -- the parts of one fixed text */}
+        {parts.map((p, i) =>
+          p.changed ? <Tag key={i}>{p.text}</Tag> : <Fragment key={i}>{p.text}</Fragment>,
+        )}
+        {/* oxlint-enable react/no-array-index-key */}
+      </span>
+    </div>
+  );
+}
+
+/** One setting that changed: before and now, with only the different words highlighted. */
+function Edit({ e, group, full }) {
+  const hidden = e.hidden || (!e.was && !e.now);
+  const diff = wordDiff(settingText(e.was), settingText(e.now));
+  const cut = full ? (parts) => parts : shorten;
+  return (
+    <div className="chg-edit">
+      <div className="chg-edit-name">{editTitle(e, group)}</div>
+      {hidden ? (
+        e.kind === "changed" && (
+          <div className="weak tiny">
+            {group === "profile"
+              ? "basecamp notices that they changed, but doesn't save or show them."
+              : "Its value is kept hidden, in case it's a secret."}
+          </div>
+        )
+      ) : (
+        <div className="chg-diff mono">
+          {e.kind !== "added" && <DiffLine sign="−" label="Before" parts={cut(diff.was)} />}
+          {e.kind !== "removed" && <DiffLine sign="+" label="Now" parts={cut(diff.now)} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChangeInfo({ c }) {
+  if (c.kind === "off") return PROTECTIONS[c.id.replace("protection:", "")]?.fix;
+  const edits = c.edits || [];
+  const sameCommand =
+    c.group === "startup" && edits.length > 0 && !edits.some((e) => e.key === "command") && !c.note;
+  return (
+    <>
+      {itemFacts(c) && <div>{itemFacts(c)}</div>}
+      {edits.map((e) => (
+        <Edit key={e.key} e={e} group={c.group} />
+      ))}
+      {sameCommand && <div>The command is the same.</div>}
+      {c.note && <div>{c.note}</div>}
+      {c.kind === "new" && !c.note && c.detail && (
+        <div className={`chg-cmd${c.group === "startup" ? " mono" : ""}`}>{c.detail}</div>
+      )}
+    </>
+  );
+}
+
+function Row({ c, sub, info, onDetails, action }) {
+  return (
+    <div className="cl-grid chg-grid chg-row row">
       <div className="a-name">
         <div style={{ overflowWrap: "anywhere" }}>{c.name}</div>
-        <div className="weak tiny">{changeTitle(c)}</div>
+        <div className="weak tiny">{sub}</div>
       </div>
-      <div style={{ gridArea: "status" }}>
-        {!accepted ? (
-          <button
-            className="btn interactive"
-            aria-label={`${c.kind === "off" ? "Leave off" : "Accept"} ${c.name}`}
-            aria-busy={busy}
-            onClick={onAccept}
-          >
-            {c.kind === "off" ? "Leave off" : "Accept"}
+      <div className="a-info weak tiny">{info}</div>
+      <div className="chg-act">
+        {action}
+        {c.kind !== "off" && (
+          <button className="btn interactive" aria-label={`Details of ${c.name}`} onClick={onDetails}>
+            Details
           </button>
-        ) : canUndo ? (
-          <button className="btn interactive" aria-label={`Undo ${c.name}`} aria-busy={busy} onClick={onUndo}>
-            Undo
-          </button>
-        ) : (
-          <Badge tone="success">Accepted</Badge>
         )}
-      </div>
-      <div className="a-info weak tiny" style={{ overflowWrap: "anywhere" }}>
-        {c.kind === "off" && protection?.fix}
-        {c.kind === "changed" &&
-          c.detail &&
-          c.was === c.detail &&
-          "Something else in it changed. This part is the same:"}
-        {c.was && c.was !== c.detail && (
-          <div>
-            Was: <span className="mono">{c.was}</span>
-          </div>
-        )}
-        {c.detail && (
-          <div>
-            {c.was && c.was !== c.detail && "Now: "}
-            <span className="mono">{c.detail}</span>
-          </div>
-        )}
-        {c.place && <div>In {c.place}</div>}
       </div>
     </div>
   );
 }
 
+function ChangeDetails({ c, onClose }) {
+  const startup = c.group === "startup";
+  const facts = [
+    ["What it is", changeTitle(c)],
+    ["Runs", c.when],
+    ["Runs for", c.rights],
+    ["App", c.app],
+    [startup ? "File" : "Installed for", startup ? c.id : c.place],
+  ].filter(([, value]) => value);
+  const edits = c.edits || [];
+  return (
+    <Modal title={c.name} onClose={onClose} width="44rem">
+      <div className="modal-body chg-details">
+        <dl className="kv-grid dev-facts">
+          {facts.map(([label, value]) => (
+            <Fragment key={label}>
+              <dt className="weak">{label}</dt>
+              <dd style={{ overflowWrap: "anywhere" }}>{value}</dd>
+            </Fragment>
+          ))}
+        </dl>
+        {c.note && <p className="weak">{c.note}</p>}
+        {edits.map((e) => (
+          <Edit key={e.key} e={e} group={c.group} full />
+        ))}
+        {c.detail && !edits.some((e) => e.key === "command") && !c.note?.includes("can't read") && (
+          <div className="chg-edit">
+            <div className="chg-edit-name">{startup ? "Command" : "What it does"}</div>
+            <div className={`chg-full${startup ? " mono" : ""}`}>{c.detail}</div>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 export default function ChangesView({ changes, now = Date.now() }) {
   const { data, error, reload } = changes;
-  const [accepted, setAccepted] = useState([]);
-  const [last, setLast] = useState([]); // keys of the last accept, the one Undo takes back
+  const [said, setSaid] = useState(""); // read out after an accept or an undo
+  const [open, setOpen] = useState(null); // the change shown in Details
+  const [all, setAll] = useState(false); // the whole history
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
+
+  const review = useRef(null);
+  const focusNext = useRef(null); // the tapped button is gone after an accept or an undo
+  const settled = useRef(0);
+  useEffect(() => {
+    if (busy || !focusNext.current) return;
+    review.current?.querySelector(focusNext.current)?.focus({ preventScroll: true });
+    focusNext.current = null;
+  }, [busy]);
 
   const act = async (request, done) => {
     if (busy) return;
@@ -141,34 +218,37 @@ export default function ChangesView({ changes, now = Date.now() }) {
       setFailed(err.message);
     }
     await reload();
+    settled.current = performance.now();
     setBusy(false);
   };
-  const accept = (list) =>
-    act(
+  const accept = (list) => {
+    // The next row moves up under the pointer, so a double click must not accept that one too.
+    if (performance.now() - settled.current < 500) return;
+    void act(
       () =>
         post("/api/watch/accept", {
           changes: list.map(({ id, fingerprint }) => ({ id, fingerprint })),
         }),
       () => {
-        setAccepted((a) => [...a.filter((x) => !list.some((c) => key(c) === key(x))), ...list]);
-        setLast(list.map(key));
+        setSaid(acceptedText(list));
+        focusNext.current = ".chg-accept, .chg-undo"; // the next one to review, else its Undo
       },
     );
-  const undo = () =>
+  };
+  const undo = ({ change, at }) =>
     act(
-      () => post("/api/watch/undo"),
+      () => post("/api/watch/undo", { id: change.id, at }),
       () => {
-        setAccepted((a) => a.filter((c) => !last.includes(key(c))));
-        setLast([]);
+        setSaid(`${change.name} is back under To review.`);
+        focusNext.current = ".chg-accept";
       },
     );
 
   const pending = data?.changes || [];
-  const waiting = new Set(pending.map(key));
-  const rows = reviewRows(pending, accepted);
+  const history = data?.history || [];
   const stale = data && now - Date.parse(data.checkedAt) > STALE_MS;
 
-  return (
+  const page = (
     <div className="slide-in page">
       <PageHead
         title="Changes"
@@ -177,13 +257,8 @@ export default function ChangesView({ changes, now = Date.now() }) {
           `Checked ${timeAgo(data.checkedAt)} · ${data.startup} startup items · ${data.profiles} configuration ${data.profiles === 1 ? "profile" : "profiles"}`
         }
         actions={
-          rows.length > 1 && (
-            <button
-              className="btn btn-primary interactive"
-              style={{ visibility: pending.length ? undefined : "hidden" }}
-              aria-busy={busy}
-              onClick={() => accept(pending)}
-            >
+          pending.length > 1 && (
+            <button className="btn btn-primary interactive" aria-busy={busy} onClick={() => accept(pending)}>
               Accept all
             </button>
           )
@@ -200,21 +275,69 @@ export default function ChangesView({ changes, now = Date.now() }) {
         </Alert>
       ))}
       {data && (
-        <div className="cl-col">
-          <Section title="To review" sub={rows.length ? "Accept the ones you recognize." : undefined}>
-            {rows.length === 0 && <div className="empty">Nothing new.</div>}
-            {rows.map((c) => (
-              <ChangeRow
+        <div className="cl-col" ref={review}>
+          <Section title="To review" sub={pending.length ? "Accept the ones you recognize." : undefined}>
+            {pending.length === 0 && <div className="empty">Nothing new.</div>}
+            {pending.map((c) => (
+              <Row
                 key={key(c)}
                 c={c}
-                accepted={!waiting.has(key(c))}
-                canUndo={last.includes(key(c))}
-                busy={busy}
-                onAccept={() => accept([c])}
-                onUndo={undo}
+                sub={changeTitle(c)}
+                info={<ChangeInfo c={c} />}
+                onDetails={() => setOpen(c)}
+                action={
+                  <button
+                    className="btn interactive chg-accept"
+                    aria-label={`${c.kind === "off" ? "Leave off" : "Accept"} ${c.name}`}
+                    aria-busy={busy}
+                    onClick={() => accept([c])}
+                  >
+                    {c.kind === "off" ? "Leave off" : "Accept"}
+                  </button>
+                }
               />
             ))}
           </Section>
+          <div className="sr-only" role="status">
+            {said}
+          </div>
+          {history.length > 0 && (
+            <Section title="History" sub="What you accepted. Undo puts one back under To review.">
+              {history.slice(0, all ? undefined : HISTORY_SHOWN).map((h) => (
+                <Row
+                  key={`${h.at}|${h.change.id}`}
+                  c={h.change}
+                  sub={`Accepted ${timeAgo(h.at, now)}`}
+                  info={
+                    <>
+                      {changeSummary(h.change)}
+                      {h.kept && <div>Can't undo: {h.kept.toLowerCase()}.</div>}
+                    </>
+                  }
+                  onDetails={() => setOpen(h.change)}
+                  action={
+                    !h.kept && (
+                      <button
+                        className="btn interactive chg-undo"
+                        aria-label={`Undo accepting ${h.change.name}`}
+                        aria-busy={busy}
+                        onClick={() => undo(h)}
+                      >
+                        Undo
+                      </button>
+                    )
+                  }
+                />
+              ))}
+              {history.length > HISTORY_SHOWN && (
+                <div className="row">
+                  <button className="btn btn-tertiary interactive" onClick={() => setAll(!all)}>
+                    {all ? "Show fewer" : `Show all ${history.length}`}
+                  </button>
+                </div>
+              )}
+            </Section>
+          )}
           <Section title="Protections">
             {data.protections.map((p) => {
               const s = STATUS[p.status] || STATUS.unknown;
@@ -232,5 +355,11 @@ export default function ChangesView({ changes, now = Date.now() }) {
         </div>
       )}
     </div>
+  );
+  return (
+    <>
+      {page}
+      {open && <ChangeDetails c={open} onClose={() => setOpen(null)} />}
+    </>
   );
 }

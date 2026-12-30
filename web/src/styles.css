@@ -966,17 +966,110 @@ pre.code {
   gap: 0 0.75rem;
 }
 /* Changes: the same parts in three columns when there's room, so every row lines up */
+.chg-row {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "name" "info" "act";
+  row-gap: 0.75rem;
+}
+.chg-grid .a-info {
+  overflow-wrap: anywhere;
+}
+.chg-act {
+  grid-area: act;
+  display: flex;
+  gap: 0.75rem;
+}
+.chg-act .btn {
+  flex: 1;
+  padding-inline: 0.75rem;
+}
 @media (min-width: 960px) {
   .chg-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 7.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 13.5rem;
     grid-template-areas: "name info status";
+  }
+  .chg-row {
+    grid-template-areas: "name info act";
+    align-items: start;
   }
   .chg-grid .a-name {
     display: block;
   }
-  .chg-grid .btn {
-    width: 100%;
+  .chg-act {
+    justify-content: flex-end;
   }
+  .chg-act .btn {
+    flex: 0 1 calc(50% - 0.375rem);
+  }
+}
+/* One changed setting: the line before and the line now, like a diff. The sign and the underline say
+   what the colour says. */
+.a-info > * + .chg-edit,
+.chg-edit + div {
+  margin-top: 0.75rem;
+}
+.chg-edit-name {
+  color: var(--text-strong);
+  margin-bottom: 0.25rem;
+}
+.chg-diff {
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  font-size: var(--text-tiny);
+  line-height: 1.6;
+}
+.chg-line {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  padding: 0.25rem 0.75rem;
+}
+.chg-line.was {
+  background: var(--fill-error-weak);
+}
+.chg-line.now {
+  background: var(--fill-success-weak);
+}
+.chg-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chg-line del,
+.chg-line ins {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  border-radius: 0.125rem;
+}
+.chg-line.was > :first-child,
+.chg-line del {
+  color: var(--text-error);
+}
+.chg-line.now > :first-child,
+.chg-line ins {
+  color: var(--text-success);
+}
+.chg-line del {
+  background: var(--stroke-error-weak);
+}
+.chg-line ins {
+  background: var(--stroke-success-weak);
+}
+.chg-cmd {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.chg-full {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chg-details {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.chg-details .chg-edit {
+  margin-top: 0;
 }
 /* Devices: device | status | address | button */
 .dev-grid {

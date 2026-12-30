@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -16,7 +18,17 @@ type WatchReport struct {
 	Startup     int               `json:"startup"`
 	Profiles    int               `json:"profiles"`
 	Errors      []string          `json:"errors"`
+	History     []watchHistory    `json:"history"` // newest first
 }
+
+// watchHistory is one accepted change. Kept says why it can't be undone, when it can't.
+type watchHistory struct {
+	At     string      `json:"at"`
+	Change WatchChange `json:"change"`
+	Kept   string      `json:"kept,omitempty"`
+}
+
+const maxWatchHistory = 100
 
 // watchPick names one change as the page showed it.
 type watchPick struct {
@@ -28,7 +40,7 @@ type watchPick struct {
 //
 //	GET  /api/watch         protections, and the changes to review
 //	POST /api/watch/accept  {"changes": [{"id", "fingerprint"}]}; 409 when one changed again meanwhile
-//	POST /api/watch/undo    takes back the last accept
+//	POST /api/watch/undo    {"id", "at"} of one accept in the history; 409 when it can't be undone
 //
 // Both POSTs need the X-Basecamp header and answer with the new report. They only write
 // watch-accepted.json: nothing on the Mac is turned on, off or removed.
@@ -54,12 +66,15 @@ func registerWatchRoutes(mux *http.ServeMux, dataDir string) {
 			if err == nil {
 				acc, err = loadWatchFile[watchAccepted](accPath)
 			}
+			added := err == nil && rememberSettings(snap, acc)
 			if err == nil && edit != nil {
 				r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 				if code, msg := edit(r, snap, &acc); code != 0 {
 					http.Error(w, msg, code)
 					return
 				}
+			}
+			if err == nil && (edit != nil || added) {
 				err = saveWatchFile(accPath, acc)
 			}
 			if err != nil {
@@ -72,13 +87,7 @@ func registerWatchRoutes(mux *http.ServeMux, dataDir string) {
 
 	mux.HandleFunc("GET /api/watch", handle(nil))
 	mux.HandleFunc("POST /api/watch/accept", handle(acceptWatch))
-	mux.HandleFunc("POST /api/watch/undo", handle(func(_ *http.Request, _ watchSnapshot, acc *watchAccepted) (int, string) {
-		if acc.Undo == nil {
-			return http.StatusConflict, "nothing to undo"
-		}
-		*acc = *acc.Undo
-		return 0, ""
-	}))
+	mux.HandleFunc("POST /api/watch/undo", handle(undoWatch))
 }
 
 func acceptWatch(r *http.Request, snap watchSnapshot, acc *watchAccepted) (int, string) {
@@ -92,8 +101,8 @@ func acceptWatch(r *http.Request, snap watchSnapshot, acc *watchAccepted) (int, 
 	for _, c := range watchChanges(snap, *acc) {
 		pending[c.ID] = c
 	}
-	next := watchAccepted{Items: map[string]watchItem{}, Off: map[string]string{},
-		Undo: &watchAccepted{Items: acc.Items, Off: acc.Off}}
+	at := fmtTime(time.Now())
+	next := watchAccepted{Items: map[string]watchItem{}, Off: map[string]string{}}
 	maps.Copy(next.Items, acc.Items)
 	maps.Copy(next.Off, acc.Off)
 	for _, pick := range body.Changes {
@@ -101,19 +110,83 @@ func acceptWatch(r *http.Request, snap watchSnapshot, acc *watchAccepted) (int, 
 		if !ok || c.Fingerprint != pick.Fingerprint {
 			return http.StatusConflict, "this changed since you opened the page"
 		}
-		if c.Group == watchProtect {
-			next.Off[c.ID[len(watchProtect)+1:]] = fmtTime(time.Now())
+		delete(pending, pick.ID)
+		done := watchDone{At: at, Change: c}
+		if id, protection := strings.CutPrefix(c.ID, watchProtect+":"); protection {
+			done.WasOff = acc.Off[id]
+			next.Off[id] = at
 		} else {
+			if was, known := acc.Items[c.ID]; known {
+				done.Was = &was
+			}
 			next.Items[c.ID] = snap.Items[c.ID]
 		}
+		next.History = append(next.History, done)
 	}
+	next.History = append(next.History, acc.History...)
+	next.History = next.History[:min(len(next.History), maxWatchHistory)]
 	*acc = next
 	return 0, ""
 }
 
+// undoWatch puts back what was accepted before one entry of the history, so its change is to review again.
+func undoWatch(r *http.Request, snap watchSnapshot, acc *watchAccepted) (int, string) {
+	var body struct {
+		ID string `json:"id"`
+		At string `json:"at"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID == "" {
+		return http.StatusBadRequest, "expected the change to undo"
+	}
+	i := slices.IndexFunc(acc.History, func(d watchDone) bool { return d.Change.ID == body.ID && d.At == body.At })
+	if i < 0 {
+		return http.StatusConflict, "that isn't in the history any more"
+	}
+	if why := undoBlocked(snap, *acc, i); why != "" {
+		return http.StatusConflict, why
+	}
+	done := acc.History[i]
+	id, protection := strings.CutPrefix(body.ID, watchProtect+":")
+	switch {
+	case protection && done.WasOff != "":
+		acc.Off[id] = done.WasOff
+	case protection:
+		delete(acc.Off, id)
+	case done.Was != nil:
+		acc.Items[id] = *done.Was
+	default:
+		delete(acc.Items, id)
+	}
+	acc.History = slices.Delete(acc.History, i, i+1)
+	return 0, ""
+}
+
+// undoBlocked says why an accept can't be undone, or "" when it can.
+func undoBlocked(snap watchSnapshot, acc watchAccepted, i int) string {
+	id := acc.History[i].Change.ID
+	if slices.ContainsFunc(acc.History[:i], func(d watchDone) bool { return d.Change.ID == id }) {
+		return "Accepted again since"
+	}
+	if protection, ok := strings.CutPrefix(id, watchProtect+":"); ok {
+		for _, p := range snap.Protections {
+			if p.ID == protection && p.Known == "off" {
+				return ""
+			}
+		}
+		return "Back on now"
+	}
+	if _, there := snap.Items[id]; !there {
+		return "No longer on this Mac"
+	}
+	return ""
+}
+
 func watchReport(snap watchSnapshot, acc watchAccepted) WatchReport {
 	rep := WatchReport{CheckedAt: snap.CheckedAt, Protections: snap.Protections, Changes: watchChanges(snap, acc),
-		Errors: snap.Errors}
+		Errors: snap.Errors, History: []watchHistory{}}
+	for i, d := range acc.History {
+		rep.History = append(rep.History, watchHistory{At: d.At, Change: d.Change, Kept: undoBlocked(snap, acc, i)})
+	}
 	for _, it := range snap.Items {
 		if it.Group == watchProfile {
 			rep.Profiles++

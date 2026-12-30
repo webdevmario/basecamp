@@ -16,14 +16,14 @@ Mac (paths, hostnames, keys, dotfile contents).
   rules), `jobs_cmd.go` (`basecamp jobs`, notify-once state), `jobs_http.go` (routes). Projects: `scan_projects.go` (`basecamp projects`,
   `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches). Board:
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
-  Changes: `watch.go` (the check, run at the start of `basecamp jobs`) and `watch_http.go` (`/api/watch`).
+  Changes: `watch.go` (the check, run at the start of `basecamp jobs`), `watch_explain.go` (what an item does, and which of its settings changed) and `watch_http.go` (`/api/watch`).
   Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public lists of makers), `devices_lookup.go` (the name each device gives, and whether it has a web page),
   `devices_same.go` (joining the addresses one device uses), `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_router.go` (each device's network, read from the router's page), `devices_http.go` (`/api/devices`).
   Phone alerts: `push.go` (web push with the standard library: signing, encryption, sending), `push_store.go` (the phones, and the alerts waiting to be sent), `push_http.go` (`/api/push`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (PageHead, Section, Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
-  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page), `ChangesView.jsx` (Changes page), `DevicesView.jsx` (Devices page),
+  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page), `ChangesView.jsx` (Changes page) and `changeText.js` (its words and the word diff), `DevicesView.jsx` (Devices page),
   `PhoneAlerts.jsx` and `push.js` (Phone alerts page, `/#alerts`; `web/public/sw.js` shows the alerts on the phone),
   `BoardView.jsx` (Board page), `markdown.jsx` (the little markdown it shows; React elements, never HTML).
 - Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
@@ -216,7 +216,7 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   page under Settings and backup, not inside Devices: it is one setting for all of basecamp (Mario, 2026-12-30). The secure address is `tailscale serve` on port 8466 (tailnet only). A real alert went through
   Google's service to a test browser, and Mario's iPhone is signed up and works (2026-12-30). After a week of use, if he wants more: failed jobs and changes on this Mac, then other apps (Borrowd)
   sending through basecamp.
-- **One row per device** (2026-12-30, branch `claude/devices-one-row`): a device that comes back under another address
+- **One row per device** (live 2026-12-30, PR 49): a device that comes back under another address
   joins its row by name, or Mario picks it in Details ("Is it one you already have?"). See Gotchas.
 - **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
@@ -239,6 +239,11 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   background check fills in `/#devices` every 15 minutes. Next: Mario names the devices and marks which are
   his. PR 35 (live 2026-12-29) added the Check now button, and lists devices
   behind a Wi-Fi extender one by one (they were folded into a single unnamed device).
+- **Changes page, easier to judge** (2026-12-30, branch `claude/changes-clear`): accepted items clear right away and move to a
+  history with Undo per item (`history` in `watch-accepted.json`, last 100). Each row says what the item does and shows the
+  changed settings as a diff. Settings are saved with secrets masked; environment variables show only a few known-safe ones
+  (`plainEnv`), and a hidden value keeps a hash, on the Mac only, so a change is still noticed. The fingerprint didn't change,
+  so nothing had to be reviewed again. Items accepted earlier get their settings added while they are still the same.
 - **Changes page** (live 2026-12-29, PR 27): notices new or changed startup files, new or changed
   configuration profiles, and a protection turned off; Mario accepts what he recognizes at `/#changes`.
   Read-only, and not a malware scanner. Not noticed, by design or for lack of admin rights: a script whose
