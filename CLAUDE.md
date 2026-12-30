@@ -203,6 +203,7 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   network and frequency it is on, or Wired. It comes from the AT&T router's own device page (`/cgi-bin/devices.ha`, no
   sign-in, read-only), matched by hardware address; another router answers 404 and nothing is shown. Devices behind the
   extender say "Wi-Fi extender" with no frequency, because their hardware address is hidden.
+- **Maker only in Details** (Mario, 2026-12-29): the list shows it only as the name of a device nobody has named yet.
 - **Device details** (live 2026-12-29, PR 39): each row's button opens Details, with the name the device gives
   itself (its own Bonjour answer first, then the router's), the maker from the IEEE's lists for small makers too,
   and a link to the device's own page. The lookups work from the signed basecamp under launchd (checked live).

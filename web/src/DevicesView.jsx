@@ -123,7 +123,6 @@ function DeviceRow({ d, now, onOpen }) {
   const name = deviceName(d);
   const network = deviceNetwork(d);
   const about = [
-    name !== `${d.maker} device` && d.maker,
     !d.mine && d.called && `Calls itself ${d.called}`,
     !d.mine && d.private && "Hides its maker",
   ].filter(Boolean);

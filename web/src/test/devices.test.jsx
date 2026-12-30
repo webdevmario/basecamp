@@ -87,6 +87,13 @@ test("only groups with devices in them show, and an empty list to check says so"
   expect(none).toContain('aria-label="Yours"');
 });
 
+test("the list leaves a named device's maker to its details", () => {
+  const router = device("a", { kind: "router", mine: true, maker: "Example Networks" });
+  expect(html(report([router]))).not.toContain("Example Networks");
+  expect(dialog(router)).toContain("Example Networks");
+  expect(html(report([device("a", { maker: "Example Networks" })]))).toContain("Example Networks device");
+});
+
 test("the page shows hidden makers and devices that left", () => {
   const out = html(
     report([device("a", { private: true, new: true, baseline: false }), device("b", { connected: false })]),
