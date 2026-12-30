@@ -99,10 +99,14 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
 - macOS gives a signed basecamp an empty neighbor list, with no error, even with the Local Network permission
   on, and `arp -an` prints nothing when basecamp starts it. Go's unsigned builds (signature name `a.out`) do get
   the list, so a test build proves nothing (all seen 2026-12-29). `arp -an` works when the job's own shell
-  starts it, so `com.basecamp-jobs` runs `basecamp wake`, then `arp -an`, and hands both to
+  starts it, so `com.basecamp-jobs` runs `basecamp wake`, then `arp -an` and `arp -anl`, and hands it all to
   `basecamp jobs -neighbors`. That has to finish before the job's `exec`: with `exec … < <(arp -an)` the list
   was empty again. Without that flag the devices aren't checked. Sending (`wake`) still needs the
   permission. An empty list counts as "not allowed", never as "no devices".
+- The Mac is on Ethernet and Wi-Fi, and the wake-up packets go out on one of them. The other keeps listing a device that
+  left, so on 2026-12-30 an iPad that moved behind the extender counted as two devices and alerted. `arp -anl` marks
+  such entries "expired", and the check leaves them out. Go by its first column, Expire(O): Expire(I) is shared by every
+  device behind an extender.
 - A Wi-Fi extender can answer for every device behind it with one hardware address of its own. Three or more home
   addresses on one hardware address count as an extender (it is remembered in `devices.json`), and the devices
   behind it are listed by home address, with no hardware address or maker. A device that moves behind the extender

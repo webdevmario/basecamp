@@ -295,6 +295,33 @@ not a neighbor
 	if err != nil || wakeErr == nil || wakeErr.Error() != "not allowed" || len(list) != 1 {
 		t.Errorf("a failed wake is passed on: %v, %v, %v", list, wakeErr, err)
 	}
+	list, _, _ = readNeighbors(strings.NewReader(wakeFailed + "not allowed\n? (10.0.0.1) at 0:0:5e:0:0:1 on en0 [ethernet]\n10.0.0.1  0:0:5e:0:0:1  expired  expired  en0  1\n"))
+	if len(list) != 1 {
+		t.Errorf("nothing was woken, so an expired entry can still be there: %v", list)
+	}
+}
+
+// The Mac is on Ethernet (en0) and Wi-Fi (en1), and Wi-Fi keeps what it heard about a device that left.
+func TestNeighborsThatExpired(t *testing.T) {
+	list, _, err := readNeighbors(strings.NewReader(`? (10.0.0.1) at 0:0:5e:0:0:1 on en0 ifscope [ethernet]
+? (10.0.0.1) at 0:0:5e:0:0:1 on en1 ifscope [ethernet]
+? (10.0.0.2) at 0:0:5e:0:0:2 on en0 ifscope permanent [ethernet]
+? (10.0.0.20) at 0:0:5e:0:0:20 on en0 ifscope [ethernet]
+? (10.0.0.30) at 2:0:5e:0:0:30 on en1 ifscope [ethernet]
+? (10.0.0.40) at 2:0:5e:0:0:99 on en1 ifscope [ethernet]
+Neighbor                Linklayer Address Expire(O) Expire(I)          Netif Refs Prbs
+10.0.0.1                0:0:5e:0:0:1      2m58s     2m58s          en0    1
+10.0.0.1                0:0:5e:0:0:1      expired   expired        en1    1
+10.0.0.2                0:0:5e:0:0:2      (none)    (none)         en0
+10.0.0.9                (incomplete)      1m6s      expired        en0    1   10
+10.0.0.20               0:0:5e:0:0:20     1m14s     expired        en0    1
+10.0.0.30               2:0:5e:0:0:30     expired   expired        en1    1    1
+10.0.0.40               2:0:5e:0:0:99     expired   1m52s          en1    4
+`))
+	// The phone left, and so did the one behind the extender, though the extender itself is still heard.
+	if err != nil || !reflect.DeepEqual(list, []neighbor{router, mac, tv}) {
+		t.Errorf("got %v, %v", list, err)
+	}
 }
 
 func TestHostAddresses(t *testing.T) {
