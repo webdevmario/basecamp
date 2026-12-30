@@ -23,7 +23,11 @@ type neighbor struct {
 
 // macOS shows its neighbor list to its own `arp`, but gives a signed basecamp, or an `arp` that
 // basecamp starts, an empty one, even with the Local Network permission on. So the background job's
-// shell runs `basecamp wake` and then `arp -an`, and hands what both print to `basecamp jobs`.
+// shell runs `basecamp wake`, then `arp -an` and `arp -anl`, and hands what they print to `basecamp jobs`.
+//
+// A device that left can stay in the list, above all under the network port the wake-up packets don't
+// use (they go out on Ethernet or Wi-Fi, never both). Only `arp -anl` tells: it says "expired" for an
+// address that hasn't answered lately, and right after a wake every device that is there has.
 
 // wakeFailed starts the line `basecamp wake` prints when nothing could be sent.
 const wakeFailed = "wake failed: "
@@ -39,15 +43,30 @@ func runWake() {
 	}
 }
 
-var neighborLine = regexp.MustCompile(`\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-fA-F:]+) on \S+(.*)`)
+var (
+	// from `arp -an`: address, hardware address, port, the rest
+	neighborLine = regexp.MustCompile(`\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-fA-F:]+) on (\S+)(.*)`)
+	// from `arp -anl`: address, port. The first of its two times is the address's own; the second is
+	// shared by everything on one hardware address, so an extender keeps it fresh for devices that left.
+	expiredLine = regexp.MustCompile(`^(\d+\.\d+\.\d+\.\d+)\s+[0-9a-fA-F:]+\s+expired\s+\S+\s+(\S+)`)
+)
 
-// readNeighbors reads what `basecamp wake` and `arp -an` print. Addresses nobody answered for
-// ("incomplete") are left out.
-func readNeighbors(r io.Reader) (list []neighbor, wakeErr, err error) {
+// readNeighbors reads what `basecamp wake`, `arp -an` and `arp -anl` print. Addresses nobody answered
+// for ("incomplete") are left out, and so are expired ones, unless nothing was woken: then quiet devices
+// that are still there expire too.
+func readNeighbors(r io.Reader) (current []neighbor, wakeErr, err error) {
+	var list []neighbor
+	type entry struct{ ip, port string }
+	var entries []entry // of list, in the same order
+	expired := map[entry]bool{}
 	lines := bufio.NewScanner(r)
 	for lines.Scan() {
 		if msg, failed := strings.CutPrefix(lines.Text(), wakeFailed); failed {
 			wakeErr = errors.New(msg)
+			continue
+		}
+		if m := expiredLine.FindStringSubmatch(lines.Text()); m != nil {
+			expired[entry{m[1], m[2]}] = true
 			continue
 		}
 		m := neighborLine.FindStringSubmatch(lines.Text())
@@ -59,9 +78,15 @@ func readNeighbors(r io.Reader) (list []neighbor, wakeErr, err error) {
 		if ipErr != nil || mac == nil {
 			continue
 		}
-		list = append(list, neighbor{IP: ip, MAC: mac, Permanent: strings.Contains(m[3], "permanent")})
+		list = append(list, neighbor{IP: ip, MAC: mac, Permanent: strings.Contains(m[4], "permanent")})
+		entries = append(entries, entry{m[1], m[3]})
 	}
-	return list, wakeErr, lines.Err()
+	for i, n := range list {
+		if wakeErr != nil || !expired[entries[i]] {
+			current = append(current, n)
+		}
+	}
+	return current, wakeErr, lines.Err()
 }
 
 // parseMAC reads an address the way arp prints it: "a:b:c" for 0a:0b:0c.
