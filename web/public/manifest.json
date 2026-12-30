@@ -1,0 +1,13 @@
+{
+  "name": "basecamp",
+  "short_name": "basecamp",
+  "id": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#12131A",
+  "theme_color": "#12131A",
+  "icons": [
+    { "src": "/favicon.svg?v=2", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-touch-icon.png?v=2", "sizes": "180x180", "type": "image/png" }
+  ]
+}

@@ -1004,6 +1004,39 @@ pre.code {
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* Phone alerts dialog */
+.alerts-body {
+  display: grid;
+  gap: 1.5rem;
+}
+.alerts-body .alert {
+  margin: 0;
+}
+.alerts-address {
+  margin: 0.5rem 0 1rem;
+  overflow-wrap: anywhere;
+}
+.alerts-steps {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.5rem;
+}
+.modal:has(.alerts-body) .modal-title {
+  font-family: var(--font-sans); /* a heading here, not the name of something */
+}
+.alerts-phones {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 1rem;
+}
+.alerts-phone {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--stroke-weak);
+}
 /* The column heading says it on wide screens */
 @media (max-width: 1199px) {
   .dev-grid {

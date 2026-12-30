@@ -95,6 +95,8 @@ live scan and notes.
 | `GET /api/watch` | The Changes page: protections, and the changes to review |
 | `POST /api/watch/accept`, `POST /api/watch/undo` | Accept changes, or take back the last accept (both need an `X-Basecamp` header) |
 | `GET` / `PATCH /api/devices` | The Devices page. `PATCH` `{"id", "name", "mine"}` names a device or marks it as yours (needs an `X-Basecamp` header) |
+| `GET /api/push` | The phones that get alerts, and basecamp's secure address |
+| `POST /api/push/phones`, `DELETE /api/push/phones/{id}`, `POST /api/push/test` | Add or remove a phone, or send a test to all of them (all need an `X-Basecamp` header) |
 
 ## Dashboard
 
@@ -124,6 +126,10 @@ live scan and notes.
   can't see what a device does or block it. Makers come from the public IEEE list (5.4 MB, downloaded
   whole every 90 days), so no address leaves the Mac. macOS has to allow basecamp under System Settings >
   Privacy & Security > Local Network. A phone that changes its private address shows up as new.
+- **Phone alerts** (a button on Devices): the same notification on your phone. Phones only take alerts from an
+  https address, for example from `tailscale serve`; put it in `~/.basecamp/push-config.json` as
+  `{"address": "https://..."}`. An iPhone or iPad also needs basecamp on its Home Screen. Alerts are encrypted and go
+  through Apple's or Google's push service, which sees when one is sent and to which phone, not what it says.
 - **Projects** (`/#projects`): every git repo in your project folders, and the work in it that
   exists only on this Mac: uncommitted changes (in the checkout or any worktree), commits on no
   remote, repos with no remote, folders not in git. It also lists what to tidy (merged branches,
