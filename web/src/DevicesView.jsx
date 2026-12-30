@@ -100,7 +100,7 @@ function DeviceRow({ d, now, onOpen }) {
         )}
       </div>
       <div className="a-addr weak tiny">
-        <div className="mono">{d.ip}</div>
+        <div className="mono dev-ip">{d.ip}</div>
         {d.mac ? <div className="mono">{d.mac}</div> : d.extender && <div>Behind a Wi-Fi extender</div>}
       </div>
       <div className="a-seen weak tiny">

@@ -981,7 +981,7 @@ pre.code {
 /* Devices: device | status | address | first seen | button */
 .dev-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 12rem minmax(0, 1fr) 8.5rem 7rem;
+  grid-template-columns: minmax(0, 1fr) 12rem 10rem 6.5rem 7rem;
   grid-template-areas: "name status addr seen act";
   gap: 1rem;
   align-items: center;
@@ -989,6 +989,10 @@ pre.code {
 .a-addr {
   grid-area: addr;
   min-width: 0;
+}
+/* The home address is the one people use, so it stands out; the hardware address stays quiet */
+.dev-ip {
+  color: var(--text-strong);
 }
 .a-seen {
   grid-area: seen;
