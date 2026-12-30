@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -233,8 +234,9 @@ func TestWatchWholeStartupFileCounts(t *testing.T) {
 		m.wantSent("This Mac changed: Changed startup item: com.example.sync")
 	}
 	c := m.report().Changes[0]
-	if c.Was != "/bin/sh -c sync" || c.Detail != "/tmp/other (arguments: /bin/sh -c sync)" {
-		t.Fatalf("was %q, now %q", c.Was, c.Detail)
+	want := watchEdit{Key: "command", Kind: "changed", Was: "/bin/sh -c sync", Now: "/tmp/other (arguments: /bin/sh -c sync)"}
+	if len(c.Edits) != 1 || c.Edits[0] != want {
+		t.Fatalf("edits = %+v", c.Edits)
 	}
 }
 
@@ -420,7 +422,8 @@ func TestWatchRoutes(t *testing.T) {
 	body := picks(rep.Changes)
 	do("POST", "/api/watch/accept", body, false, 403)
 	do("POST", "/api/watch/accept", `{}`, true, 400)
-	do("POST", "/api/watch/undo", "", true, 409)
+	do("POST", "/api/watch/undo", "", true, 400)
+	do("POST", "/api/watch/undo", `{"id":"x","at":"y"}`, true, 409)
 
 	m.startup("com.example.new", `{"Label":"com.example.new","Program":"/opt/swapped"}`)
 	m.check()
@@ -431,8 +434,23 @@ func TestWatchRoutes(t *testing.T) {
 		t.Fatalf("after accept: %+v", rep.Changes)
 	}
 	m.wantSent()
-	if rep := do("POST", "/api/watch/undo", "", true, 200); len(rep.Changes) != 2 {
-		t.Fatalf("after undo: %+v", rep.Changes)
+	undo := func(h watchHistory) string {
+		b, _ := json.Marshal(map[string]string{"id": h.Change.ID, "at": h.At})
+		return string(b)
+	}
+	rep = do("GET", "/api/watch", "", false, 200)
+	if len(rep.History) != 2 || rep.History[0].Change.Kind != "off" || rep.History[0].Kept != "" {
+		t.Fatalf("history = %+v", rep.History)
+	}
+	do("POST", "/api/watch/undo", undo(rep.History[1]), false, 403)
+	// One at a time, in any order.
+	rep = do("POST", "/api/watch/undo", undo(rep.History[1]), true, 200)
+	if len(rep.Changes) != 1 || rep.Changes[0].Kind != "new" || len(rep.History) != 1 {
+		t.Fatalf("after one undo: %+v", rep)
+	}
+	rep = do("POST", "/api/watch/undo", undo(rep.History[0]), true, 200)
+	if len(rep.Changes) != 2 || len(rep.History) != 0 {
+		t.Fatalf("after both: %+v", rep)
 	}
 	do("POST", "/api/watch/accept", body, true, 200)
 
@@ -442,4 +460,92 @@ func TestWatchRoutes(t *testing.T) {
 	m.check()
 	m.answers["socketfilterfw"] = "Firewall is disabled. (State = 0)"
 	m.wantSent("This Mac changed: Firewall was turned off")
+}
+
+func TestWatchSaysWhichSettingChanged(t *testing.T) {
+	m := newFakeMac(t)
+	m.startup("com.example.sync", `{"ProgramArguments":["/Applications/Sync.app/Contents/run"],"StartInterval":900,
+		"StandardOutPath":"/tmp/a.log","EnvironmentVariables":{"PATH":"/bin","CUSTOM":"made-up-1"},"WatchPaths":["/a","/b"]}`)
+	m.check()
+	m.startup("com.example.sync", `{"ProgramArguments":["/Applications/Sync.app/Contents/run"],"StartInterval":60,
+		"StandardOutPath":"/tmp/b.log","EnvironmentVariables":{"PATH":"/bin","CUSTOM":"made-up-2"},"KeepAlive":true}`)
+	m.check()
+	c := m.report().Changes[0]
+	want := []watchEdit{
+		{Key: "EnvironmentVariables.CUSTOM", Kind: "changed", Was: masked, Now: masked, Hidden: true},
+		{Key: "KeepAlive", Kind: "added", Now: "true"},
+		{Key: "StandardOutPath", Kind: "changed", Was: "/tmp/a.log", Now: "/tmp/b.log"},
+		{Key: "WatchPaths", Kind: "removed", Was: "/a, /b"},
+	}
+	if !slices.Equal(c.Edits, want) || c.Note != "" {
+		t.Fatalf("edits = %+v, note %q", c.Edits, c.Note)
+	}
+	if c.App != "Sync.app" || c.When != "every 1 min" || c.Rights != "Your account" {
+		t.Fatalf("change = %+v", c)
+	}
+	if strings.Contains(m.saved(), "made-up") {
+		t.Fatal("an environment value was saved")
+	}
+}
+
+// Items accepted before the settings were kept: the server adds them while the file is still the same.
+func TestWatchRemembersSettingsOfOlderAccepts(t *testing.T) {
+	m := newFakeMac(t)
+	m.startup("com.example.a", `{"Program":"/opt/a","StandardOutPath":"/tmp/1"}`)
+	m.startup("com.example.b", `{"Program":"/opt/b","StandardOutPath":"/tmp/1"}`)
+	m.check()
+	_, accPath := watchPaths(m.data)
+	acc, _ := loadWatchFile[watchAccepted](accPath)
+	for id, it := range acc.Items {
+		it.Settings = nil
+		acc.Items[id] = it
+	}
+	if err := saveWatchFile(accPath, acc); err != nil {
+		t.Fatal(err)
+	}
+	m.startup("com.example.b", `{"Program":"/opt/b","StandardOutPath":"/tmp/2"}`)
+	m.check()
+	mux := http.NewServeMux()
+	registerWatchRoutes(mux, m.data)
+	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/watch", nil))
+	m.startup("com.example.a", `{"Program":"/opt/a","StandardOutPath":"/tmp/2"}`)
+	m.check()
+	changes := m.report().Changes
+	if len(changes[0].Edits) != 1 || changes[0].Edits[0].Key != "StandardOutPath" {
+		t.Fatalf("a = %+v", changes[0])
+	}
+	if len(changes[1].Edits) != 0 || changes[1].Note == "" {
+		t.Fatalf("b = %+v", changes[1])
+	}
+}
+
+func TestWatchUndoOnlyWhatStillApplies(t *testing.T) {
+	item := func(fp string) watchItem { return watchItem{Group: watchStartup, Fingerprint: fp} }
+	snap := watchSnapshot{Items: map[string]watchItem{"a": item("3")},
+		Protections: []watchProtection{{ID: "sip", Known: "on"}}}
+	acc := watchAccepted{History: []watchDone{{Change: WatchChange{ID: "a"}}, {Change: WatchChange{ID: "a"}},
+		{Change: WatchChange{ID: "gone"}}, {Change: WatchChange{ID: "protection:sip"}}}}
+	for i, want := range []string{"", "Accepted again since", "No longer on this Mac", "Back on now"} {
+		if got := undoBlocked(snap, acc, i); got != want {
+			t.Errorf("%d: %q, want %q", i, got, want)
+		}
+	}
+}
+
+func TestStartupWhen(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"StartCalendarInterval":{"Hour":3,"Minute":0}}`: "at 03:00 daily",
+		`{"StartCalendarInterval":{"Minute":5}}`:          "hourly at :05",
+		`{"KeepAlive":true,"RunAtLoad":true}`:             "all the time",
+		`{"RunAtLoad":true}`:                              "when you log in",
+		`{}`:                                              "only when something asks for it",
+	} {
+		p, err := parsePlistJSON([]byte(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := startupWhen(p, false); got != want {
+			t.Errorf("%s = %q, want %q", body, got, want)
+		}
+	}
 }

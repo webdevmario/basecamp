@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import ChangesView, { changeTitle, changesCount, reviewRows } from "../ChangesView";
+import { acceptedText, changeSummary, changeTitle, itemFacts, shorten, wordDiff } from "../changeText";
+import ChangesView, { changesCount } from "../ChangesView";
 
 const NOW = Date.parse("2026-01-05T10:00:00Z");
 const item = (id, extra) => ({
@@ -30,6 +31,7 @@ const report = (extra) => ({
   startup: 3,
   profiles: 1,
   errors: [],
+  history: [],
   ...extra,
 });
 const html = (data, error = null) =>
@@ -41,10 +43,10 @@ test("the sidebar counts only changes to review", () => {
   expect(changesCount({ data: report({ changes: [off] }) })).toEqual({ n: 1, tone: "warning" });
 });
 
-test("accepted rows keep their place", () => {
-  const [a, b, c] = ["a", "b", "c"].map((id) => item(id));
-  expect(reviewRows([off, a, c], [b]).map((r) => r.id)).toEqual(["protection:firewall", "a", "b", "c"]);
-  expect(reviewRows([a], [a])).toHaveLength(1);
+test("what is read out says what was accepted", () => {
+  expect(acceptedText([item("a")])).toBe("Accepted a.");
+  expect(acceptedText([off])).toBe("Firewall stays off.");
+  expect(acceptedText([item("a"), off])).toBe("Accepted 2 changes.");
 });
 
 test("titles say what kind of change it is", () => {
@@ -61,19 +63,76 @@ test("a quiet Mac shows protections and nothing to review", () => {
   expect(out).not.toContain("have stopped");
 });
 
-test("a changed command shows both, a changed setting says so", () => {
-  const out = html(
-    report({
-      changes: [
-        item("a", { kind: "changed", was: "/opt/old", detail: "/opt/new" }),
-        item("b", { kind: "changed", was: "/opt/same", detail: "/opt/same" }),
-      ],
-    }),
-  );
-  expect(out).toContain("/opt/old");
-  expect(out).toContain("/opt/new");
-  expect(out).toContain("Something else in it changed");
+const marked = (parts) => parts.map((p) => (p.changed ? `[${p.text}]` : p.text)).join("");
+const diff = (a, b) => {
+  const d = wordDiff(a, b);
+  return [marked(d.was), marked(d.now)];
+};
+
+test("only the words that changed are highlighted", () => {
+  expect(diff("/opt/a --port 80 -v", "/opt/a --port 81 -v")).toEqual([
+    "/opt/a --port [80] -v",
+    "/opt/a --port [81] -v",
+  ]);
+  expect(diff("/opt/a", "/opt/a --new")).toEqual(["/opt/a", "/opt/a[ --new]"]);
+  expect(diff("run /tmp/x.log", "run /var/logs/y.log")).toEqual([
+    "run /[tmp/x.log]",
+    "run /[var/logs/y.log]",
+  ]);
+  expect(diff("", "/opt/a")).toEqual(["", "[/opt/a]"]);
+});
+
+test("long parts that stayed the same are cut, never the changed ones", () => {
+  const long = "word ".repeat(40);
+  const { now } = wordDiff(`${long}a ${long}`, `${long}b ${long}`);
+  const short = shorten(now);
+  expect(short.map((p) => p.changed)).toEqual([false, true, false]);
+  expect(short[0].text.startsWith("…")).toBe(true);
+  expect(short[1].text).toBe("b");
+  expect(short[2].text.endsWith("…")).toBe(true);
+});
+
+test("a changed setting is named, and the command is said to be the same", () => {
+  const edits = [{ key: "StandardOutPath", kind: "changed", was: "/tmp/a.log", now: "/tmp/b.log" }];
+  const c = item("a", { kind: "changed", edits });
+  const out = html(report({ changes: [c, off] }));
+  expect(out).toContain("Log file changed");
+  expect(out).toContain("<del>a.log</del>");
+  expect(out).toContain("<ins>b.log</ins>");
+  expect(out).toContain("The command is the same.");
   expect(out).toContain("Accept all");
+  expect(changeSummary(c)).toBe("Log file changed");
+  expect(changeSummary(item("a"))).toBe("New startup item");
+});
+
+test("a hidden value is never shown as a difference", () => {
+  const edits = [{ key: "EnvironmentVariables.X", kind: "changed", was: "•••", now: "•••", hidden: true }];
+  const out = html(report({ changes: [item("a", { kind: "changed", edits })] }));
+  expect(out).toContain("Environment variable X changed");
+  expect(out).toContain("kept hidden");
+  expect(out).not.toContain("•••");
+});
+
+test("a new item says when it runs and with which rights", () => {
+  const c = item("a", {
+    when: "at 03:00 daily",
+    app: "Tool.app",
+    rights: "The whole Mac, with full admin rights",
+  });
+  expect(itemFacts(c)).toBe("Runs at 03:00 daily. Opens something in Tool.app. Has full admin rights.");
+  expect(itemFacts(item("b", { rights: "Your account" }))).toBe("");
+});
+
+test("the history offers Undo only where it works, and says why not", () => {
+  const entry = (id, extra) => ({ at: "2026-01-05T09:55:00Z", change: item(id), ...extra });
+  const out = html(report({ history: [entry("a"), entry("b", { kept: "No longer on this Mac" })] }));
+  expect(out).toContain("Accepted 5 min ago");
+  expect(out).toContain("Undo accepting a");
+  expect(out).not.toContain("Undo accepting b");
+  expect(out).toContain("no longer on this mac");
+  expect(html(report())).not.toContain("History");
+  const many = Array.from({ length: 7 }, (_, i) => entry(`n${i}`));
+  expect(html(report({ history: many }))).toContain("Show all 7");
 });
 
 test("stopped and failed checks are shown", () => {

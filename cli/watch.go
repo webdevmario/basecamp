@@ -42,6 +42,11 @@ type watchItem struct {
 	Detail      string `json:"detail,omitempty"`
 	Fingerprint string `json:"fingerprint"`
 	Stamp       string `json:"stamp,omitempty"`
+	App         string `json:"app,omitempty"`
+	When        string `json:"when,omitempty"`
+	Rights      string `json:"rights,omitempty"`
+
+	Settings map[string]watchSetting `json:"settings,omitempty"`
 }
 
 type watchProtection struct {
@@ -62,9 +67,17 @@ type watchSnapshot struct {
 }
 
 type watchAccepted struct {
-	Items map[string]watchItem `json:"items"`
-	Off   map[string]string    `json:"off"`            // protection id -> when its being off was accepted
-	Undo  *watchAccepted       `json:"undo,omitempty"` // what the last accept replaced
+	Items   map[string]watchItem `json:"items"`
+	Off     map[string]string    `json:"off"`               // protection id -> when its being off was accepted
+	History []watchDone          `json:"history,omitempty"` // newest first
+}
+
+// watchDone is one accepted change, with what was accepted before it, so it can be undone.
+type watchDone struct {
+	At     string      `json:"at"`
+	Change WatchChange `json:"change"`
+	Was    *watchItem  `json:"was,omitempty"`
+	WasOff string      `json:"wasOff,omitempty"`
 }
 
 // WatchChange is one thing to review.
@@ -75,8 +88,13 @@ type WatchChange struct {
 	Name        string `json:"name"`
 	Place       string `json:"place,omitempty"`
 	Detail      string `json:"detail,omitempty"`
-	Was         string `json:"was,omitempty"`
+	App         string `json:"app,omitempty"`
+	When        string `json:"when,omitempty"`
+	Rights      string `json:"rights,omitempty"`
+	Note        string `json:"note,omitempty"` // what basecamp can't tell about it
 	Fingerprint string `json:"fingerprint"`
+
+	Edits []watchEdit `json:"edits,omitempty"`
 }
 
 // watchEnv is everything the check reads, so tests can fake it.
@@ -258,8 +276,8 @@ func readStartupFolder(env watchEnv, dir string, prev map[string]watchItem) (map
 // watchSchedule is when a job runs, not what it does. Every other key in a startup file counts as a change.
 var watchSchedule = []string{"StartInterval", "StartCalendarInterval", "ThrottleInterval"}
 
-// startupItem describes one startup file. The fingerprint covers all of it except its schedule; only
-// the command is kept as text, with secrets masked.
+// startupItem describes one startup file. The fingerprint covers all of it except its schedule. The
+// settings are kept as text with secrets masked, so the page can say which one changed.
 func startupItem(env watchEnv, dir, path string, prev watchItem) watchItem {
 	it := watchItem{Group: watchStartup, Name: strings.TrimSuffix(filepath.Base(path), ".plist"), Place: dir,
 		Stamp: fileStamp(path)}
@@ -275,7 +293,7 @@ func startupItem(env watchEnv, dir, path string, prev watchItem) watchItem {
 		if prev.Stamp == it.Stamp { // same file as last time: keep what was read then
 			return prev
 		}
-		it.Detail = "basecamp can't read this file"
+		it.Detail = watchUnreadable
 		it.Fingerprint = it.Stamp
 		return it
 	}
@@ -285,6 +303,10 @@ func startupItem(env watchEnv, dir, path string, prev watchItem) watchItem {
 	canonical, _ := json.Marshal(keys) // sorts the keys
 	it.Detail = startupCommand(p)
 	it.Fingerprint = watchHash(string(canonical))
+	it.Settings = startupSettings(p, keys)
+	user, _ := keys["UserName"].(string)
+	it.App, it.Rights = startupApp(p), startupRights(dir, user)
+	it.When = startupWhen(p, strings.HasPrefix(dir, "/Library/LaunchDaemons"))
 	return it
 }
 
@@ -377,19 +399,25 @@ func parseProfiles(out string) (map[string]watchItem, error) {
 		for _, p := range o.Profiles {
 			kinds := make([]string, len(p.Payloads))
 			settings := make([]string, len(p.Payloads))
+			byKind := map[string]watchSetting{}
 			for i, pl := range p.Payloads {
 				kinds[i] = pl.Name
 				settings[i] = pl.Name + "\x00" + string(pl.Data)
 			}
 			sort.Strings(kinds)
 			sort.Strings(settings) // macOS lists them in a different order each time
+			for _, s := range settings {
+				kind, _, _ := strings.Cut(s, "\x00")
+				byKind[kind] = watchSetting{Hash: watchHash(byKind[kind].Hash, s)}
+			}
 			kinds = slices.Compact(kinds)
 			name := p.Name
 			if name == "" {
 				name = p.ID
 			}
 			items["profile:"+o.Name+":"+p.ID] = watchItem{Group: watchProfile, Name: name, Place: o.Name,
-				Detail: "Sets " + strings.Join(kinds, ", "), Fingerprint: watchHash(settings...)}
+				Detail: "Sets " + strings.Join(kinds, ", "), Fingerprint: watchHash(settings...),
+				Settings: byKind}
 		}
 	}
 	return items, nil
@@ -446,9 +474,12 @@ func watchChanges(snap watchSnapshot, acc watchAccepted) []WatchChange {
 			continue
 		}
 		c := WatchChange{ID: id, Kind: "new", Group: it.Group, Name: it.Name, Place: it.Place, Detail: it.Detail,
-			Fingerprint: it.Fingerprint}
+			App: it.App, When: it.When, Rights: it.Rights, Fingerprint: it.Fingerprint}
 		if known {
-			c.Kind, c.Was = "changed", was.Detail
+			c.Kind = "changed"
+			explainChange(&c, was, it)
+		} else if it.Detail == watchUnreadable {
+			c.Note = "basecamp can't read this file, so look at it yourself before you accept it."
 		}
 		items = append(items, c)
 	}

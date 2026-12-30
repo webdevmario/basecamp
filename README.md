@@ -92,8 +92,8 @@ live scan and notes.
 | `GET /api/projects` | The Projects page: every repo, checked live (about a second) |
 | `GET /api/board` | The Board page: your notes files and repos, read live (about a second and a half) |
 | `GET /api/jobs/status` | One green/red answer for Springboard, CORS open |
-| `GET /api/watch` | The Changes page: protections, and the changes to review |
-| `POST /api/watch/accept`, `POST /api/watch/undo` | Accept changes, or take back the last accept (both need an `X-Basecamp` header) |
+| `GET /api/watch` | The Changes page: protections, the changes to review, and what was accepted |
+| `POST /api/watch/accept`, `POST /api/watch/undo` | Accept changes, or undo one from the history with its `{"id", "at"}` (both need an `X-Basecamp` header) |
 | `GET` / `PATCH /api/devices` | The Devices page. `PATCH` `{"id", "name", "mine"}` names a device or marks it as yours; `{"id", "sameAs"}` says it is another address of one of yours, or with `""` that it isn't (needs an `X-Basecamp` header) |
 | `GET /api/push` | The phones that get alerts, and basecamp's secure address |
 | `POST /api/push/phones`, `DELETE /api/push/phones/{id}`, `POST /api/push/test` | Add or remove a phone, or send a test to all of them (all need an `X-Basecamp` header) |
@@ -116,7 +116,8 @@ live scan and notes.
   [docs/jobs.md](docs/jobs.md).
 - **Changes** (`/#changes`): startup items and configuration profiles that are new or changed since you
   last accepted them, and FileVault, Gatekeeper, System Integrity Protection or the firewall being turned
-  off. You get one notification per change. The first check accepts what is already there. It is
+  off. Each one says what it does and which settings changed, with the different words highlighted. What
+  you accept moves to a history, where you can undo it. You get one notification per change. The first check accepts what is already there. It is
   read-only and doesn't detect or remove malware.
 - **Devices** (`/#devices`): everything seen on your home network, with its maker when known and when it
   was first and last seen. Details also shows the name a device gives itself and a link to its own page, if
