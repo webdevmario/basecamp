@@ -30,17 +30,18 @@ const thisMacID = "this-mac"
 // seenDevice is one device, known by its hardware address, or by its home address behind an extender
 // (devices_extender.go). This Mac has several and gets one entry.
 type seenDevice struct {
-	MAC       string `json:"mac"` // empty when an extender hides it
-	IP        string `json:"ip"`
-	Maker     string `json:"maker,omitempty"`
-	Called    string `json:"called,omitempty"` // the name it gives itself (devices_lookup.go)
-	Page      bool   `json:"page,omitempty"`   // it has a web page of its own
-	Router    bool   `json:"router,omitempty"`
-	Extender  string `json:"extender,omitempty"` // the extender that answered for it, by hardware address
-	FirstSeen string `json:"firstSeen"`
-	LastSeen  string `json:"lastSeen"`
-	Baseline  bool   `json:"baseline,omitempty"` // already there at the very first check
-	Notified  bool   `json:"notified,omitempty"`
+	MAC       string     `json:"mac"` // empty when an extender hides it
+	IP        string     `json:"ip"`
+	Maker     string     `json:"maker,omitempty"`
+	Called    string     `json:"called,omitempty"` // the name it gives itself (devices_lookup.go)
+	Page      bool       `json:"page,omitempty"`   // it has a web page of its own
+	Router    bool       `json:"router,omitempty"`
+	Extender  string     `json:"extender,omitempty"` // the extender that answered for it, by hardware address
+	Link      deviceLink `json:"link,omitzero"`      // how it is connected (devices_router.go)
+	FirstSeen string     `json:"firstSeen"`
+	LastSeen  string     `json:"lastSeen"`
+	Baseline  bool       `json:"baseline,omitempty"` // already there at the very first check
+	Notified  bool       `json:"notified,omitempty"`
 }
 
 type devicesSnapshot struct {
@@ -74,6 +75,7 @@ type devicesEnv struct {
 	Neighbors func() (list []neighbor, wakeErr, err error)
 	GetMakers func() ([]byte, error) // downloads the public lists of makers
 	LookUp    func(router netip.Addr, ips []string) map[string]deviceDetails
+	Links     func(router netip.Addr) (map[string]deviceLink, error) // by hardware address
 }
 
 func defaultDevicesEnv(neighbors io.Reader) devicesEnv {
@@ -83,6 +85,7 @@ func defaultDevicesEnv(neighbors io.Reader) devicesEnv {
 		Neighbors: func() ([]neighbor, error, error) { return readNeighbors(neighbors) },
 		GetMakers: downloadMakers,
 		LookUp:    lookUpDevices,
+		Links:     readRouterLinks,
 	}
 }
 
@@ -140,6 +143,7 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 		fmt.Fprintln(os.Stderr, "devices: list of makers:", err)
 	}
 	addDetails(env, home, &snap)
+	addLinks(env, home, &snap)
 
 	var fresh []string
 	for id, d := range snap.Devices {

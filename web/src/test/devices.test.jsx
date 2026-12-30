@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import DevicesView, {
   DeviceDialog,
   deviceName,
+  deviceNetwork,
   devicesCount,
   sortDevices,
   splitDevices,
@@ -133,11 +134,15 @@ test("only a device marked as yours can be unmarked, never the router", () => {
   expect(dialog(device("a", { mine: true, kind: "router" }))).not.toContain("Not mine");
 });
 
-test("only the details say that a device is behind an extender", () => {
-  const hidden = device("a", { extender: true, mac: "" });
-  expect(html(report([hidden]))).not.toContain("extender");
-  expect(html(report([device("a", { extender: true })]))).not.toContain("extender");
-  expect(dialog(hidden)).toContain("A Wi-Fi extender");
+test("a device on now says which network it is on, and one that left keeps that in its details", () => {
+  const phone = { network: "Example", band: "5 GHz" };
+  expect(html(report([device("a", phone)]))).toContain("Example, 5 GHz");
+  expect(html(report([device("a", { ...phone, connected: false })]))).not.toContain("5 GHz");
+  expect(dialog(device("a", { ...phone, connected: false }))).toContain("Last network");
+  expect(deviceNetwork(device("a", { wired: true }))).toBe("Wired");
+  expect(deviceNetwork(device("a", { extender: true, mac: "" }))).toBe("Wi-Fi extender");
+  expect(deviceNetwork(device("a"))).toBe("");
+  expect(dialog(device("a"))).not.toContain("Network");
 });
 
 test("the page can check now and sort", () => {
