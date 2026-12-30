@@ -63,6 +63,6 @@ test("the button to turn alerts on goes away once they are on, and comes back wh
 });
 
 test("a computer shows the secure address, or says there isn't one", () => {
-  expect(html([], { step: "other-device" })).toContain('href="https://mac.example.ts.net"');
+  expect(html([], { step: "other-device" })).toContain('href="https://mac.example.ts.net/#alerts"');
   expect(html([], { step: "other-device" }, "")).toContain("doesn&#x27;t have one yet");
 });

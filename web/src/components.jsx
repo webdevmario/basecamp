@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import {
+  Bell,
   ArrowUp,
   Check,
   CircleCheck,
@@ -48,6 +49,7 @@ const CATEGORY_ICONS = {
   jobs: Clock,
   changes: Eye,
   devices: Router,
+  alerts: Bell,
   configs: FolderGit2,
   playbook: ScrollText,
   overview: LayoutDashboard,

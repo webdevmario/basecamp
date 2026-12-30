@@ -1,8 +1,7 @@
 import { Fragment, useId, useRef, useState } from "react";
-import { Bell, ExternalLink, RefreshCw } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import { Alert, Badge, ICON, ICON_SM, Modal, PageHead, Section } from "./components";
 import { timeAgo } from "./ConfigsView";
-import PhoneAlerts from "./PhoneAlerts";
 import { useReport } from "./useReport";
 
 // Devices page: everything seen on the home network. Data comes from the 15-minute check
@@ -286,7 +285,6 @@ export default function DevicesView({ devices, now = Date.now() }) {
   const { data, reload } = devices;
   const [sort, setSort] = useSort();
   const [open, setOpen] = useState(null);
-  const [alertsOpen, setAlertsOpen] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(null);
 
@@ -336,10 +334,6 @@ export default function DevicesView({ devices, now = Date.now() }) {
                   </option>
                 ))}
               </select>
-              <button className="btn interactive" onClick={() => setAlertsOpen(true)}>
-                <Bell {...ICON} />
-                Phone alerts
-              </button>
               <button className="btn interactive" onClick={checkNow} aria-busy={checking}>
                 <RefreshCw {...ICON} className={checking ? "spin" : undefined} />
                 Check now
@@ -361,7 +355,6 @@ export default function DevicesView({ devices, now = Date.now() }) {
           </div>
         )}
       </div>
-      {alertsOpen && <PhoneAlerts onClose={() => setAlertsOpen(false)} />}
       {open && (
         <DeviceDialog
           key={open.id}
