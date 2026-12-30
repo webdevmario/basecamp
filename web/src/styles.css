@@ -978,11 +978,11 @@ pre.code {
     width: 100%;
   }
 }
-/* Devices: device | status | address | first seen | button */
+/* Devices: device | status | address | button */
 .dev-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 12rem 10rem 6.5rem 7rem;
-  grid-template-areas: "name status addr seen act";
+  grid-template-columns: minmax(0, 1fr) 12rem 8rem 7rem;
+  grid-template-areas: "name status addr act";
   gap: 1rem;
   align-items: center;
 }
@@ -990,15 +990,8 @@ pre.code {
   grid-area: addr;
   min-width: 0;
 }
-/* The home address is the one people use, so it stands out; the hardware address stays quiet */
-.dev-ip {
-  color: var(--text-strong);
-}
 .dev-sort {
   font-family: inherit;
-}
-.a-seen {
-  grid-area: seen;
 }
 .a-act {
   grid-area: act;
@@ -1012,15 +1005,10 @@ pre.code {
   overflow-wrap: anywhere;
 }
 /* The column heading says it on wide screens */
-@media (min-width: 1200px) {
-  .dev-label {
-    display: none;
-  }
-}
 @media (max-width: 1199px) {
   .dev-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 7rem;
-    grid-template-areas: "name status act" "addr seen act";
+    grid-template-areas: "name status act" "addr status act";
     gap: 0.25rem 1rem;
   }
   .dev-grid.grid-head {
@@ -1030,7 +1018,7 @@ pre.code {
 @media (max-width: 959px) {
   .dev-grid {
     grid-template-columns: minmax(0, 1fr) 7rem;
-    grid-template-areas: "name act" "status status" "addr addr" "seen seen";
+    grid-template-areas: "name act" "status status" "addr addr";
     gap: 0.25rem 1rem;
   }
 }

@@ -197,7 +197,8 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 - **One layout for every screen** (live 2026-12-29, PR 37): Mario kept the `practical` look and asked
   for consistency instead of a new style. Same width and header everywhere, Devices split into New, To check and
-  Yours with columns. In the Address column the home address is bright and the hardware address quiet, each on one line. A device named or marked as yours
+  Yours with columns. The list shows only name, status with network, and home address;
+  the hardware address, first seen and maker are in Details. A device named or marked as yours
   moves to Yours right away, the extender shows only as a quiet network line, and the list can be sorted (Mario, 2026-12-29).
 - **Network and frequency** (2026-12-29, branch `claude/devices-network`): under On now, each device says which Wi-Fi
   network and frequency it is on, or Wired. It comes from the AT&T router's own device page (`/cgi-bin/devices.ha`, no

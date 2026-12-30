@@ -114,7 +114,6 @@ const LIST_HEAD = (
     <span>Device</span>
     <span>Status</span>
     <span>Address</span>
-    <span>First seen</span>
     <span />
   </div>
 );
@@ -140,14 +139,7 @@ function DeviceRow({ d, now, onOpen }) {
         )}
         {d.connected && network && <div className="weak tiny">{network}</div>}
       </div>
-      <div className="a-addr weak tiny">
-        <div className="mono dev-ip">{d.ip}</div>
-        {d.mac && <div className="mono">{d.mac}</div>}
-      </div>
-      <div className="a-seen weak tiny">
-        <span className="dev-label">First seen </span>
-        {day(d.firstSeen)}
-      </div>
+      <div className="a-addr mono tiny">{d.ip}</div>
       <button
         id={`device-${d.id}`}
         className="a-act btn interactive"
