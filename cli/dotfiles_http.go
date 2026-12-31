@@ -17,7 +17,8 @@ func registerDotfilesRoutes(mux *http.ServeMux) {
 }
 
 func registerDotfilesRoutesWith(mux *http.ServeMux, newEnv func() *dotEnv) {
-	var mu sync.Mutex
+	var mu sync.Mutex     // one check or save at a time
+	var saving sync.Mutex // held for a whole save, so a second one is refused while a check only delays it
 
 	mux.HandleFunc("GET /api/dotfiles", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -33,10 +34,12 @@ func registerDotfilesRoutesWith(mux *http.ServeMux, newEnv func() *dotEnv) {
 			dotWriteJSON(w, http.StatusForbidden, map[string]string{"error": "missing X-Basecamp header"})
 			return
 		}
-		if !mu.TryLock() {
+		if !saving.TryLock() {
 			dotWriteJSON(w, http.StatusConflict, map[string]string{"error": "a save is already running"})
 			return
 		}
+		defer saving.Unlock()
+		mu.Lock()
 		defer mu.Unlock()
 		push := r.URL.Query().Get("push") != "0"
 		res, err := saveConfigs(newEnv(), push)

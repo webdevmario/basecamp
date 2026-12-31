@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -313,6 +314,39 @@ func TestDotfilesHTTP(t *testing.T) {
 	json.NewDecoder(resp.Body).Decode(&res)
 	if !res.Committed || res.Saved[0] != "shell/.zshrc" {
 		t.Fatalf("save result = %+v", res)
+	}
+}
+
+// The Configs page shows Save while it checks again, so a save has to wait for that check, not fail.
+func TestSaveWaitsForACheck(t *testing.T) {
+	env := testEnv(t, simpleManifest)
+	writeHome(t, env, ".zshrc", "alias a=b\n")
+	mux := http.NewServeMux()
+	checking, finish := make(chan bool), make(chan bool)
+	var once sync.Once
+	registerDotfilesRoutesWith(mux, func() *dotEnv {
+		once.Do(func() { checking <- true; <-finish }) // the check, held until the save has been asked for
+		return env
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	go func() {
+		if resp, err := http.Get(srv.URL + "/api/dotfiles"); err == nil {
+			resp.Body.Close()
+		}
+	}()
+	<-checking
+	time.AfterFunc(100*time.Millisecond, func() { close(finish) })
+	req, _ := http.NewRequest("POST", srv.URL+"/api/dotfiles/save?push=0", nil)
+	req.Header.Set("X-Basecamp", "1")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("save during a check = %d, want 200", resp.StatusCode)
 	}
 }
 

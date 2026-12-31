@@ -114,11 +114,12 @@ export default function App() {
   const cat = data?.categories.find((c) => c.id === route);
   const loaded = !!data;
   const isPage = Object.hasOwn(PAGES, route);
-  // A category page waits for the scan (which names it) and the notes (which make its rows taller)
-  const pending = !!route && !isPage && (!data || (!!cat && !notesReady));
+  const pending = !!route && !isPage && !data; // a category's page is named by the scan
   const view = cat?.id ?? (isPage || pending ? route : "overview");
   useEffect(() => {
     main.current?.scrollTo(0, 0);
+  }, [view]);
+  useEffect(() => {
     if (!loaded && !PAGES[view]) return; // its name comes with the scan
     document.title = (PAGES[view] || cat?.label || "Overview") + " · basecamp";
   }, [view, cat?.label, loaded]);
@@ -340,7 +341,9 @@ go build -o basecamp .
 ./basecamp serve`}</pre>
           </div>
         ) : pending ? (
-          <div className="page" />
+          <div className="page">
+            <p className="weak skeleton">Reading the last scan…</p>
+          </div>
         ) : view === "playbook" ? (
           <div className="page">
             <PageHead
@@ -369,6 +372,7 @@ go build -o basecamp .
                 score={cat ? healthMap[cat.id].score : globalHealth(data.categories)}
                 go={go}
                 notes={notes}
+                notesReady={notesReady}
                 onOpenNote={setModalItem}
                 onOpenVersions={setVersionItem}
               />

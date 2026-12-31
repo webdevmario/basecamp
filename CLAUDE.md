@@ -202,7 +202,7 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 - Nothing moves after a tap: busy buttons keep their label with `aria-busy` (dimmed, icon spins); a
   label that changes reserves the longer width (Copy script/Copied).
 - Nothing moves while a page loads (Mario, 2026-12-30). The menu and the page's title are there from the first moment
-  and stay put. What loads fades in where it stays, and nothing visible may sit below something whose height isn't
+  and stay put. (A category's title comes with the scan, which names it.) What loads fades in where it stays, and nothing visible may sit below something whose height isn't
   known yet: leave it out until it is. A new page passes `loading` to `<PageHead>` for its first load (its buttons
   wait, without losing their space) and gives `sub` a line from the start. A report that takes over about 0.2 s shows
   `<Skeleton>`, shaped like the page. Reports live in `App.jsx`, so coming back to a page shows the last one.

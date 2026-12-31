@@ -155,6 +155,8 @@ export default function PhoneAlerts() {
     thisPhone()
       .then(setHere, (err) => setMessage({ tone: "error", text: err.message }))
       .finally(() => setKnown(true));
+    const enough = setTimeout(() => setKnown(true), 1500); // a phone that never answers still gets its page
+    return () => clearTimeout(enough);
   }, [step]);
 
   const run = async (what, action) => {
