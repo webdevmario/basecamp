@@ -149,9 +149,10 @@ plist "$SCAN_LABEL" "\"$APP/basecamp\" scan -o \"$DATA/scan.json\"" \
   "  <key>StartInterval</key><integer>$SCAN_EVERY</integer>"
 # macOS shows the list of devices to its own arp, not to basecamp, so this job's shell passes it in. It has to
 # be read before the exec: after it, macOS counts arp as started by basecamp and shows it nothing.
+# `arp -anl` adds which entries expired: devices that left (cli/devices_neighbors.go).
 plist "$JOBS_LABEL" "\"$APP/basecamp\" jobs -launchd -neighbors -o \"$DATA/jobs.json\" &lt;&lt;&lt;\"\$neighbors\"" \
   "  <key>StartInterval</key><integer>$JOBS_EVERY</integer>" \
-  "neighbors=\$(\"$APP/basecamp\" wake; /usr/sbin/arp -an); "
+  "neighbors=\$(\"$APP/basecamp\" wake; /usr/sbin/arp -an; /usr/sbin/arp -anl); "
 
 start "$SCAN_LABEL"
 start "$JOBS_LABEL"
