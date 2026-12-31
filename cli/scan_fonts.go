@@ -173,12 +173,6 @@ func checkFontUsage(fontName string) string {
 		"~/.config/kitty/kitty.conf":        "Kitty",
 	}
 
-	// Check iTerm2 plist
-	itermPlist := "~/Library/Preferences/com.googlecode.iterm2.plist"
-	if fileExists(itermPlist) {
-		configFiles[itermPlist] = "iTerm2"
-	}
-
 	lower := strings.ToLower(fontName)
 	for path, app := range configFiles {
 		if !fileExists(path) {

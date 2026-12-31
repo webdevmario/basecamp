@@ -216,6 +216,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-30)
 
+- **iTerm and Ghostty removed**: Mario uses Rex now, so their entries in the config backup and the font check are
+  gone, and Zed's `tasks.json` is saved. After the merge: deploy, then move `iterm2/` and `apps/ghostty/` in the
+  private dotfiles repo under `archive/`, as was done for VS Code.
 - **VS Code removed** (live 2026-12-30, PR 51): Mario stopped using it, so the scan category, its part of the
   setup playbook and its entries in the config backup are gone. Zed settings are still saved. His old settings and workspaces are in the
   private dotfiles repo under `archive/vscode`.

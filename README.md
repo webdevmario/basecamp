@@ -177,8 +177,7 @@ live scan and notes.
 
 basecamp keeps copies of your configs in a **private** git repo cloned at
 `~/.basecamp/dotfiles` (override with `BASECAMP_DOTFILES_DIR`): shell rc files,
-git and SSH config, iTerm2 preferences (as XML, following its custom prefs folder),
-Zed settings, the gh and Claude Code config and a generated `Brewfile`, plus macOS
+git and SSH config, Zed settings and tasks, the gh and Claude Code config and a generated `Brewfile`, plus macOS
 and app settings. The list lives in
 `cli/dotfiles.go`; the settings in `cli/dotfiles_prefs.go`.
 
@@ -188,8 +187,8 @@ settings (Loop, CleanShot X, TablePlus, Transmit, Rex) are saved as scripts of
 `defaults write` lines: `macos/defaults.sh` and `apps/<app>.sh`. Running one sets
 those keys and leaves everything else alone, so licenses and sign-ins already on the
 new Mac survive. Window positions, update checks, dates, binary blobs and any key
-named like a license, token or account are left out. Ghostty's config and Rex's
-`init.lua` are saved as files. Sandboxed apps (Amphetamine, Klack, Antinote) aren't:
+named like a license, token or account are left out. Rex's `init.lua` is saved
+as a file. Sandboxed apps (Amphetamine, Klack, Antinote) aren't:
 macOS keeps their settings where a nightly job can't read them.
 
 - Contents never go into this repo; only into the private one.
