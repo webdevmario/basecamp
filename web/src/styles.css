@@ -182,6 +182,13 @@ svg {
   max-width: 100%;
   border-radius: var(--radius-control);
   background: var(--fill-weak);
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+/* Says it's still working, without moving anything */
+@keyframes pulse {
+  to {
+    opacity: 0.35;
+  }
 }
 @keyframes spin {
   to {
@@ -194,7 +201,8 @@ svg {
 @media (prefers-reduced-motion: reduce) {
   .fade-in,
   .page > :not(.page-head),
-  .page .skeleton {
+  .page .skeleton,
+  .bone {
     animation: none;
   }
   .spin {

@@ -209,7 +209,7 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   and stay put. (A category's title comes with the scan, which names it.) What loads fades in where it stays, and nothing visible may sit below something whose height isn't
   known yet: leave it out until it is. A new page passes `loading` to `<PageHead>` for its first load (its buttons
   wait, without losing their space) and gives `sub` a line from the start. A report that takes over about 0.2 s shows
-  `<Skeleton>`, shaped like the page. Reports live in `App.jsx`, so coming back to a page shows the last one.
+  `<Skeleton>`, shaped like the page, with a slow pulse (never a sweep, and still with reduced motion). Reports live in `App.jsx`, so coming back to a page shows the last one.
 - No disabled buttons: hide an action that can't run (Configs' Save when nothing changed) and say why.
 - Copy: sentence case, verb + noun labels (Run scan, Save note, Reload jobs), errors say what to do.
   Category names come from the Go scanners (`Label:`), also in sentence case.
@@ -223,7 +223,8 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 - **Steady loading** (live 2026-12-30, PR 54): something moved on every page while it loaded; now
   nothing does, measured in Chromium at phone, tablet and desktop widths with slowed-down reports. The slow reports themselves are as slow
-  as before (Configs about 5 s, Projects and Board just under 2 s).
+  as before (Configs about 5 s, Projects and Board just under 2 s). The placeholders pulse slowly while they wait
+  (Mario picked it over a shimmer, 2026-12-30).
 - **iTerm and Ghostty removed** (live 2026-12-30, PR 55): Mario uses Rex now, so their entries in the config backup
   and the font check are gone, and Zed's `tasks.json` is saved. His old settings are in the private dotfiles repo
   under `archive/iterm2` and `archive/ghostty`.
