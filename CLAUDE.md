@@ -221,7 +221,7 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-31)
 
-- **Claude page in three steps** (2026-12-31, branch `claude/claude-pages`): Mario found the one long page overwhelming.
+- **Claude page in three steps** (live 2026-12-31, PR 62): Mario found the one long page overwhelming.
   Now `/#claude` lists the groups, `/#claude/<group>` is one group, and an item opens in the side panel. Chosen over
   tabs (never the whole setup at once), cards (long on phones) and lists that unfold in place (they push the rest down).
   Rows show the first sentence only, and a backup badge only when something isn't saved. The groups are in `claudeGroups.js`.

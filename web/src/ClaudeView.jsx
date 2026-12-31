@@ -232,7 +232,8 @@ function GroupList({ items }) {
         const own = items[g.id];
         const count = g.id === "plugins" ? own.filter((p) => !p.unused).length : own.length;
         const named = own.length > 0 && !["preferences", "settings", "learning"].includes(g.id);
-        const blocked = own.filter((it) => it.backup === "blocked").length;
+        // No number: one refused file can hold several of these
+        const blocked = own.some((it) => it.backup === "blocked");
         return (
           <a key={g.id} id={`claude-${g.id}`} href={`#claude/${g.id}`} className="cl-group row interactive">
             <Icon {...ICON} color="var(--icon-neutral)" />
@@ -245,7 +246,7 @@ function GroupList({ items }) {
                 {named ? own.map((it) => it.name).join(", ") : g.about}
               </span>
             </span>
-            {blocked > 0 && <Badge tone="error">{blocked} not saved</Badge>}
+            {blocked && <Badge tone="error">Not saved</Badge>}
             <ChevronRight {...ICON} color="var(--icon-neutral)" />
           </a>
         );
@@ -307,7 +308,7 @@ export default function ClaudeView({ claude, part }) {
                 `Checked ${timeAgo(data.generatedAt)}${sum.tone === "error" || sum.tone === "warning" ? "" : ` · ${sum.text}`}`
         }
         actions={
-          (!group || (!data && error)) && (
+          (!group || error) && (
             <button className="btn interactive" onClick={reload} aria-busy={loading}>
               <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
               Check again
@@ -317,7 +318,9 @@ export default function ClaudeView({ claude, part }) {
       />
       {!data && (first ? <Skeleton strip={false} /> : <pre className="code">basecamp claude -pretty</pre>)}
       {data && error && (
-        <Alert tone="error">The last check didn’t finish ({error}). This shows the one before it.</Alert>
+        <Alert tone="error">
+          The last check didn’t finish ({error}). This shows the one from {timeAgo(data.generatedAt)}.
+        </Alert>
       )}
       {data?.errors?.map((e) => (
         <Alert key={e} tone="warning">

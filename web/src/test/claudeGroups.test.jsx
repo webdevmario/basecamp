@@ -83,6 +83,17 @@ describe("the pages", () => {
     expect(html).toContain("1 file not saved");
     expect(html).toContain('href="#configs"');
   });
+  it("offer another try on a group page when the last check failed", () => {
+    const claude = { data: DATA, error: "no answer", loading: false, reload() {} };
+    const html = renderToStaticMarkup(<ClaudeView claude={claude} part="skills" />);
+    expect(html).toContain("Check again");
+    expect(html).toContain("pickup");
+    expect(page(DATA, "skills")).not.toContain("Check again");
+  });
+  it("mark a group with something the backup refused, without counting rows as files", () => {
+    const hook = { event: "Stop", command: "a.py", backup: "blocked" };
+    expect(page({ ...DATA, hooks: [hook, hook] })).toContain("Not saved</span>");
+  });
   it("open with nothing set up at all", () => {
     for (const part of [undefined, "skills", "hooks", "mcp", "plugins", "preferences", "settings", "links"])
       expect(page({ generatedAt: DATA.generatedAt }, part)).toContain("page-title");

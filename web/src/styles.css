@@ -1020,6 +1020,22 @@ pre.code {
   align-items: center;
   gap: 0.75rem;
 }
+/* No room for three columns beside the sidebar on a tablet, or on a phone */
+@media (max-width: 1199px) {
+  .cl-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cl-item-line {
+    grid-area: 2 / 1;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+  .cl-item-end {
+    grid-area: 1 / 2 / span 2;
+  }
+}
 .cl-inline-link {
   color: var(--text-brand);
 }
@@ -1653,19 +1669,6 @@ pre.code {
   } /* left-aligned once the strip wraps */
   .cl-settings {
     padding: 0.25rem 1rem;
-  }
-  .cl-item {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .cl-item-line {
-    grid-area: 2 / 1;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    white-space: normal;
-  }
-  .cl-item-end {
-    grid-area: 1 / 2 / span 2;
   }
   .cl-prefs {
     padding: 1rem 1rem 1rem 2.25rem;
