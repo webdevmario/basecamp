@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -98,5 +100,22 @@ func TestDefaultSkills(t *testing.T) {
 	got := check(`{"skills":[{"name":"morning","source":"anthropic-example"},{"name":"pdf","source":"anthropic"},{"name":"report","source":"plugin"}]}`, 2, 0)
 	if !got["morning"] || !got["pdf"] {
 		t.Fatalf("defaults = %v", got)
+	}
+}
+
+func TestClaudePlugins(t *testing.T) {
+	got := claudePlugins(map[string]json.RawMessage{
+		"enabledPlugins": json.RawMessage(`{"tidy@tidy":["1.2.0"],"fd@official":false,"local":true}`),
+		"extraKnownMarketplaces": json.RawMessage(`{"tidy":{"source":{"source":"github","repo":"someone/tidy"}},
+			"unused":{"source":{"source":"url","url":"https://example.com/m"}}}`),
+	})
+	want := []ClaudePlugin{
+		{Name: "fd", Marketplace: "official", Kind: "plugin"},
+		{Name: "local", Enabled: true, Kind: "plugin"},
+		{Name: "tidy", Marketplace: "tidy", Enabled: true, Kind: "plugin", Source: "someone/tidy"},
+		{Name: "unused", Kind: "marketplace", Source: "https://example.com/m"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("plugins = %#v", got)
 	}
 }

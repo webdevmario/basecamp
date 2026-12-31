@@ -318,8 +318,8 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
                   </div>
                   <div className="weak tiny" style={{ overflowWrap: "anywhere" }}>
                     {p.kind === "marketplace"
-                      ? `Marketplace${p.source ? ` · ${p.source}` : ""}`
-                      : p.marketplace}
+                      ? `Marketplace, no plugins from it${p.source ? ` · ${p.source}` : ""}`
+                      : (p.source || p.marketplace) && `From ${p.source || p.marketplace}`}
                   </div>
                 </div>
                 {p.kind === "plugin" && (
