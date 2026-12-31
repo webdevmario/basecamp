@@ -221,7 +221,7 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-30)
 
-- **Steady loading** (2026-12-30, branch `claude/steady-loading`): something moved on every page while it loaded; now
+- **Steady loading** (live 2026-12-30, PR 54): something moved on every page while it loaded; now
   nothing does, measured in Chromium at phone, tablet and desktop widths with slowed-down reports. The slow reports themselves are as slow
   as before (Configs about 5 s, Projects and Board just under 2 s).
 - **iTerm and Ghostty removed** (live 2026-12-30, PR 55): Mario uses Rex now, so their entries in the config backup
