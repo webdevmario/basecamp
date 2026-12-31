@@ -15,6 +15,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -76,8 +77,8 @@ type ClaudePlugin struct {
 	Name        string `json:"name"`
 	Marketplace string `json:"marketplace,omitempty"`
 	Enabled     bool   `json:"enabled"`
-	Kind        string `json:"kind"` // plugin or marketplace
-	Source      string `json:"source,omitempty"`
+	Kind        string `json:"kind"`             // plugin, or a marketplace no plugin uses
+	Source      string `json:"source,omitempty"` // the marketplace's repo, address or folder
 }
 
 type ClaudeMCP struct {
@@ -458,29 +459,33 @@ func claudeHooks(settings map[string]json.RawMessage, backup func(cmd string) st
 	return out
 }
 
+// claudePlugins lists each plugin with where it comes from. A marketplace is only listed when no plugin uses it:
+// one is often named like its plugin, and then reads as the same plugin twice.
 func claudePlugins(settings map[string]json.RawMessage) []ClaudePlugin {
-	var out []ClaudePlugin
-	var enabled map[string]bool
-	if raw, ok := settings["enabledPlugins"]; ok && json.Unmarshal(raw, &enabled) == nil {
-		for id, on := range enabled {
-			name, market, _ := strings.Cut(id, "@")
-			out = append(out, ClaudePlugin{Name: name, Marketplace: market, Enabled: on, Kind: "plugin"})
-		}
-	}
 	var markets map[string]struct {
 		Source map[string]string `json:"source"`
 	}
+	sources := map[string]string{}
 	if raw, ok := settings["extraKnownMarketplaces"]; ok && json.Unmarshal(raw, &markets) == nil {
 		for name, m := range markets {
-			src := m.Source["repo"]
-			if src == "" {
-				src = m.Source["url"]
-			}
-			if src == "" {
-				src = m.Source["path"]
-			}
-			out = append(out, ClaudePlugin{Name: name, Kind: "marketplace", Source: src})
+			sources[name] = cmp.Or(m.Source["repo"], m.Source["url"], m.Source["path"])
 		}
+	}
+	var out []ClaudePlugin
+	var enabled map[string]json.RawMessage // true, false, or a list of allowed versions
+	if raw, ok := settings["enabledPlugins"]; ok && json.Unmarshal(raw, &enabled) == nil {
+		used := map[string]bool{}
+		for id, on := range enabled {
+			name, market, _ := strings.Cut(id, "@")
+			used[market] = true
+			out = append(out, ClaudePlugin{Name: name, Marketplace: market, Enabled: string(on) != "false", Kind: "plugin", Source: sources[market]})
+		}
+		for market := range used {
+			delete(sources, market)
+		}
+	}
+	for name, src := range sources {
+		out = append(out, ClaudePlugin{Name: name, Kind: "marketplace", Source: src})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Kind != out[j].Kind {
