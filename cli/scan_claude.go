@@ -215,11 +215,15 @@ func buildClaudeReport(env *dotEnv, dataDir string) ClaudeReport {
 		}
 	}
 	for _, bucket := range subdirs(filepath.Join(skillsDir, "synced")) {
-		added := addedSkills(bucket)
-		for _, dir := range subdirs(bucket) {
+		dirs := subdirs(bucket)
+		defaults, err := defaultSkills(bucket)
+		if err != nil && len(dirs) > 0 {
+			rep.Errors = append(rep.Errors, "claude.ai's list of skills couldn't be read, so Claude's default skills are shown with the custom ones")
+		}
+		for _, dir := range dirs {
 			if s, ok := readSkill(env, dir); ok {
 				s.Synced = true
-				s.Default = !added[filepath.Base(dir)]
+				s.Default = defaults[filepath.Base(dir)]
 				s.Backup = backupNone
 				rep.Skills = append(rep.Skills, s)
 			}
@@ -336,13 +340,11 @@ func subdirs(dir string) []string {
 	return out
 }
 
-// addedSkills names the synced skills that aren't Anthropic's, from the manifest claude.ai keeps
-// beside them. A skill the manifest doesn't cover counts as Anthropic's, as nearly all of them are.
-func addedSkills(bucket string) map[string]bool {
-	added := map[string]bool{}
+// defaultSkills names the synced skills that are Anthropic's, from the manifest claude.ai keeps beside them.
+func defaultSkills(bucket string) (map[string]bool, error) {
 	data, err := os.ReadFile(filepath.Join(bucket, "manifest.json"))
 	if err != nil {
-		return added // no manifest: nothing says a skill was added
+		return nil, err
 	}
 	var manifest struct {
 		Skills []struct {
@@ -350,15 +352,16 @@ func addedSkills(bucket string) map[string]bool {
 			Source string `json:"source"` // "anthropic", "anthropic-example", "plugin" ...
 		} `json:"skills"`
 	}
-	if json.Unmarshal(data, &manifest) != nil {
-		return added // unreadable: same as no manifest
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return nil, err
 	}
+	defaults := map[string]bool{}
 	for _, s := range manifest.Skills {
-		if s.Source != "" && !strings.HasPrefix(s.Source, "anthropic") {
-			added[s.Name] = true
+		if strings.HasPrefix(s.Source, "anthropic") {
+			defaults[s.Name] = true
 		}
 	}
-	return added
+	return defaults, nil
 }
 
 // readSkill reads a folder holding SKILL.md: its front matter name and description,

@@ -70,30 +70,33 @@ func TestBuildClaudeReport(t *testing.T) {
 	}
 }
 
-func TestAddedSkills(t *testing.T) {
+func TestDefaultSkills(t *testing.T) {
 	env := testEnv(t, claudeManifest)
 	for _, name := range []string{"morning", "pdf", "report", "unlisted"} {
 		writeHome(t, env, ".claude/skills/synced/b/"+name+"/SKILL.md", "---\nname: "+name+"\n---\n")
 	}
-	defaults := func() map[string]bool {
-		got := map[string]bool{}
-		for _, s := range buildClaudeReport(env, t.TempDir()).Skills {
-			got[s.Name] = s.Default
-		}
-		return got
-	}
-	for _, manifest := range []string{"", "not json"} {
+	check := func(manifest string, wantDefault, wantErrors int) map[string]bool {
+		t.Helper()
 		if manifest != "" {
 			writeHome(t, env, ".claude/skills/synced/b/manifest.json", manifest)
 		}
-		if got := defaults(); len(got) != 4 || !got["report"] || !got["pdf"] {
-			t.Fatalf("manifest %q: %v", manifest, got)
+		rep := buildClaudeReport(env, t.TempDir())
+		got := map[string]bool{}
+		for _, s := range rep.Skills {
+			if s.Default {
+				got[s.Name] = true
+			}
 		}
+		if len(rep.Skills) != 4 || len(got) != wantDefault || len(rep.Errors) != wantErrors {
+			t.Fatalf("manifest %q: defaults %v, errors %q", manifest, got, rep.Errors)
+		}
+		return got
 	}
-	writeHome(t, env, ".claude/skills/synced/b/manifest.json",
-		`{"skills":[{"name":"morning","source":"anthropic-example"},{"name":"pdf","source":"anthropic"},{"name":"report","source":"plugin"}]}`)
-	got := defaults()
-	if !got["morning"] || !got["pdf"] || got["report"] || !got["unlisted"] {
+	// Whose they are isn't known: nothing is called a default, and the page says why.
+	check("", 0, 1)
+	check("not json", 0, 1)
+	got := check(`{"skills":[{"name":"morning","source":"anthropic-example"},{"name":"pdf","source":"anthropic"},{"name":"report","source":"plugin"}]}`, 2, 0)
+	if !got["morning"] || !got["pdf"] {
 		t.Fatalf("defaults = %v", got)
 	}
 }
