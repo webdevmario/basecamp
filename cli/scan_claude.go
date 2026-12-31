@@ -60,7 +60,8 @@ type ClaudeSkill struct {
 	Path        string `json:"path"`
 	Files       int    `json:"files"`
 	Modified    string `json:"modified,omitempty"`
-	Synced      bool   `json:"synced,omitempty"` // from claude.ai, restored by signing in
+	Synced      bool   `json:"synced,omitempty"`  // from claude.ai, restored by signing in
+	Default     bool   `json:"default,omitempty"` // one of Anthropic's, not something the user added
 	Backup      string `json:"backup"`
 }
 
@@ -202,7 +203,7 @@ func buildClaudeReport(env *dotEnv, dataDir string) ClaudeReport {
 	}
 	desktopBackup = idx.of(filepath.Join(home, claudeDesktopConfig))
 
-	// Skills: your own, then the ones claude.ai syncs down.
+	// Skills: the ones in the folder, then the ones claude.ai syncs down (Anthropic's and the user's own).
 	skillsDir := filepath.Join(claudeDir, "skills")
 	for _, dir := range subdirs(skillsDir) {
 		if filepath.Base(dir) == "synced" {
@@ -214,9 +215,15 @@ func buildClaudeReport(env *dotEnv, dataDir string) ClaudeReport {
 		}
 	}
 	for _, bucket := range subdirs(filepath.Join(skillsDir, "synced")) {
-		for _, dir := range subdirs(bucket) {
+		dirs := subdirs(bucket)
+		defaults, err := defaultSkills(bucket)
+		if err != nil && len(dirs) > 0 {
+			rep.Errors = append(rep.Errors, "claude.ai's list of skills couldn't be read, so Claude's default skills are shown with the custom ones")
+		}
+		for _, dir := range dirs {
 			if s, ok := readSkill(env, dir); ok {
 				s.Synced = true
+				s.Default = defaults[filepath.Base(dir)]
 				s.Backup = backupNone
 				rep.Skills = append(rep.Skills, s)
 			}
@@ -331,6 +338,30 @@ func subdirs(dir string) []string {
 		}
 	}
 	return out
+}
+
+// defaultSkills names the synced skills that are Anthropic's, from the manifest claude.ai keeps beside them.
+func defaultSkills(bucket string) (map[string]bool, error) {
+	data, err := os.ReadFile(filepath.Join(bucket, "manifest.json"))
+	if err != nil {
+		return nil, err
+	}
+	var manifest struct {
+		Skills []struct {
+			Name   string `json:"name"`
+			Source string `json:"source"` // "anthropic", "anthropic-example", "plugin" ...
+		} `json:"skills"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return nil, err
+	}
+	defaults := map[string]bool{}
+	for _, s := range manifest.Skills {
+		if strings.HasPrefix(s.Source, "anthropic") {
+			defaults[s.Name] = true
+		}
+	}
+	return defaults, nil
 }
 
 // readSkill reads a folder holding SKILL.md: its front matter name and description,

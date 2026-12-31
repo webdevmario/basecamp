@@ -69,3 +69,34 @@ func TestBuildClaudeReport(t *testing.T) {
 		t.Fatalf("backup = %#v plugins = %#v", rep.Backup, rep.Plugins)
 	}
 }
+
+func TestDefaultSkills(t *testing.T) {
+	env := testEnv(t, claudeManifest)
+	for _, name := range []string{"morning", "pdf", "report", "unlisted"} {
+		writeHome(t, env, ".claude/skills/synced/b/"+name+"/SKILL.md", "---\nname: "+name+"\n---\n")
+	}
+	check := func(manifest string, wantDefault, wantErrors int) map[string]bool {
+		t.Helper()
+		if manifest != "" {
+			writeHome(t, env, ".claude/skills/synced/b/manifest.json", manifest)
+		}
+		rep := buildClaudeReport(env, t.TempDir())
+		got := map[string]bool{}
+		for _, s := range rep.Skills {
+			if s.Default {
+				got[s.Name] = true
+			}
+		}
+		if len(rep.Skills) != 4 || len(got) != wantDefault || len(rep.Errors) != wantErrors {
+			t.Fatalf("manifest %q: defaults %v, errors %q", manifest, got, rep.Errors)
+		}
+		return got
+	}
+	// Whose they are isn't known: nothing is called a default, and the page says why.
+	check("", 0, 1)
+	check("not json", 0, 1)
+	got := check(`{"skills":[{"name":"morning","source":"anthropic-example"},{"name":"pdf","source":"anthropic"},{"name":"report","source":"plugin"}]}`, 2, 0)
+	if !got["morning"] || !got["pdf"] {
+		t.Fatalf("defaults = %v", got)
+	}
+}
