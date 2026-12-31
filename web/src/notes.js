@@ -66,12 +66,13 @@ function patchServer(changes) {
 const notSaved = (e) =>
   `Your last note wasn't saved to the server (${e.message}). Open it and save it again.`;
 
-// useNotes returns [notes, saveNote, error]. saveNote(categoryId, itemName, text) saves one
+// useNotes returns [notes, saveNote, error, ready]. saveNote(categoryId, itemName, text) saves one
 // note ('' deletes it). error is a message to show when the notes
-// didn't load or the last save didn't reach the server.
+// didn't load or the last save didn't reach the server. ready is false until the first load answers.
 export function useNotes() {
   const [notes, setNotes] = useState({});
   const [error, setError] = useState(null);
+  const [ready, setReady] = useState(false);
   const mode = useRef(null); // null until loaded, then 'server' or 'local'
   const early = useRef({}); // notes saved before the first load answered
 
@@ -82,6 +83,7 @@ export function useNotes() {
       const pending = early.current;
       early.current = {};
       setNotes(applyNoteChanges(base, pending));
+      setReady(true);
       if (Object.keys(pending).length) {
         if (m === "server") patchServer(pending).catch((e) => setError(notSaved(e)));
         else saveLocal(applyNoteChanges(base, pending));
@@ -125,7 +127,7 @@ export function useNotes() {
     }
   };
 
-  return [notes, saveNote, error];
+  return [notes, saveNote, error, ready];
 }
 
 // Key format: "categoryId::itemName"

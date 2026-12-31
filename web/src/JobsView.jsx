@@ -1,6 +1,16 @@
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Clock, Play, RefreshCw, TriangleAlert } from "lucide-react";
-import { Alert, Badge, ICON, ICON_SM, PageHead, SearchField, Section, clickable } from "./components";
+import {
+  Alert,
+  Badge,
+  ICON,
+  ICON_SM,
+  PageHead,
+  SearchField,
+  Section,
+  Skeleton,
+  clickable,
+} from "./components";
 import { matchTerms } from "./health";
 import { useReport } from "./useReport";
 
@@ -382,7 +392,7 @@ function JobDetail({ job }) {
   const tone = statusCfg(job.status).tone;
   return (
     <div
-      className="slide-in job-indent"
+      className="fade-in job-indent"
       style={{
         paddingTop: "0.25rem",
         paddingRight: "1.5rem",
@@ -530,17 +540,31 @@ export default function JobsView({ jobs }) {
   const toggle = (label) => setOpen((o) => ({ ...o, [label]: !o[label] }));
 
   if (!data) {
+    const first = !error; // a retry after a failure keeps the message on screen
     return (
       <div className="page">
         <PageHead
           title="Jobs"
+          loading={first}
+          actions={
+            first && (
+              <button className="btn interactive" aria-busy="true">
+                <RefreshCw {...ICON} className="spin" />
+                Reload jobs
+              </button>
+            )
+          }
           sub={
-            loading
-              ? "Loading jobs…"
+            first
+              ? "Checking now · every 15 minutes"
               : `${error}. Run the check once, or install the 15-minute job with scripts/install-service.sh:`
           }
         />
-        {!loading && <pre className="code">{"cd cli && go build -o basecamp . && ./basecamp jobs"}</pre>}
+        {first ? (
+          <Skeleton tools />
+        ) : (
+          <pre className="code">{"cd cli && go build -o basecamp . && ./basecamp jobs"}</pre>
+        )}
       </div>
     );
   }
@@ -574,7 +598,7 @@ export default function JobsView({ jobs }) {
   );
 
   return (
-    <div className="slide-in page">
+    <div className="page">
       <PageHead
         title="Jobs"
         sub={`Checked ${ago(data.generatedAt)} · every 15 minutes`}

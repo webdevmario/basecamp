@@ -365,16 +365,46 @@ export function PlaybookActions({ script, hostname }) {
 /**
  * The top of every page: the title at the page's left edge, one short line under it, and what the page
  * can do on the right (under the title on phones). `aside` is something small that stays beside the title.
+ * `loading` is for the first load, before there is a report to show.
  */
-export function PageHead({ title, sub, aside, actions }) {
+export function PageHead({ title, sub, aside, actions, loading }) {
   return (
-    <div className="page-head">
+    <div className="page-head" data-loading={loading || undefined}>
       <div className="page-head-text">
         <h1 className="page-title">{title}</h1>
         {sub && <div className="page-sub">{sub}</div>}
       </div>
       {aside}
       {actions && <div className="page-actions button-row">{actions}</div>}
+    </div>
+  );
+}
+
+const ROWS = ["55%", "40%", "65%", "45%", "60%", "50%"]; // widths, so it reads as a list
+
+/** Holds the place of a report that takes a while the first time, in the shape of the page it becomes. */
+export function Skeleton({ tools }) {
+  return (
+    <div className="skeleton" aria-hidden="true">
+      <div className="card strip">
+        <span className="bone" style={{ width: "18rem", height: "1.5rem" }} />
+      </div>
+      {tools && (
+        <div className="inventory-tools">
+          <div className="search-field">
+            <span className="bone" style={{ width: "10rem", margin: "0.25rem 0 0.5rem" }} />
+            <span className="bone" style={{ height: "var(--tap)" }} />
+          </div>
+        </div>
+      )}
+      <div className="card">
+        {ROWS.map((width) => (
+          <div key={width} className="row">
+            <span className="bone" style={{ width, margin: "0.25rem 0 0.5rem" }} />
+            <span className="bone" style={{ width: "30%" }} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -86,7 +86,6 @@
 }
 
 html {
-  scrollbar-gutter: stable;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -163,18 +162,26 @@ svg {
   background: var(--fill-press);
 }
 
-@keyframes slideIn {
+/* What loads fades in where it stays; nothing slides. The page's title is there from the start. */
+@keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateX(0.5rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
   }
 }
-.slide-in {
-  animation: slideIn 0.16s ease-out forwards;
+.fade-in,
+.page > :not(.page-head) {
+  animation: fadeIn 0.16s ease-out;
+}
+/* Only a load long enough to notice shows its placeholder */
+.page .skeleton {
+  animation: fadeIn 0.16s ease-out 0.2s backwards;
+}
+.bone {
+  display: block;
+  height: 1rem;
+  max-width: 100%;
+  border-radius: var(--radius-control);
+  background: var(--fill-weak);
 }
 @keyframes spin {
   to {
@@ -185,7 +192,9 @@ svg {
   animation: spin 1s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .slide-in {
+  .fade-in,
+  .page > :not(.page-head),
+  .page .skeleton {
     animation: none;
   }
   .spin {
@@ -263,6 +272,7 @@ svg {
   flex: 1;
   min-width: 0;
   overflow: auto;
+  scrollbar-gutter: stable; /* here, because this is what scrolls */
 }
 .topbar,
 .scrim {
@@ -294,6 +304,10 @@ svg {
 }
 .page-actions {
   flex-shrink: 0;
+}
+/* What's beside or above them can change size once the report is in, so they wait for it instead of moving */
+.page-head[data-loading] .page-actions {
+  visibility: hidden;
 }
 
 .card {
@@ -368,6 +382,7 @@ svg {
 .navigation {
   flex: 1;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 0.75rem;
 }
 .navigation .eyebrow {
@@ -1657,6 +1672,10 @@ pre.code {
 .board-group-head span,
 .board-tab span:last-child {
   font-variant-numeric: tabular-nums;
+}
+.board-tab span:last-child {
+  min-width: 2ch; /* room for the count before it's in */
+  text-align: right;
 }
 .board-group.quiet {
   margin-top: 2.5rem;

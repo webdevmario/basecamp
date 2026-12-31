@@ -180,6 +180,15 @@ function Details({ card, onClose }) {
   );
 }
 
+const GhostCard = () => (
+  <li className="card board-card">
+    <span className="bone" style={{ width: "50%" }} />
+    <span className="bone" style={{ width: "85%" }} />
+    <span className="bone" style={{ width: "35%" }} />
+  </li>
+);
+
+/** `cards` is null until the first report is in; the heading is there already, over placeholders. */
 function Group({ group, cards, current, showAll, children, onOpen }) {
   return (
     <section
@@ -189,9 +198,15 @@ function Group({ group, cards, current, showAll, children, onOpen }) {
     >
       <div className="board-group-head">
         <h2 id={`board-${group.id}`}>{group.label}</h2>
-        <span className="weak">{cards.length}</span>
+        <span className="weak">{cards?.length}</span>
       </div>
-      {cards.length === 0 ? (
+      {!cards ? (
+        <ul className="board-cards skeleton" aria-hidden="true">
+          {[1, 2, 3, 4].map((n) => (
+            <GhostCard key={n} />
+          ))}
+        </ul>
+      ) : cards.length === 0 ? (
         <p className="weak board-empty">Nothing here right now</p>
       ) : (
         <ul className={`board-cards${showAll ? " all" : ""}`}>
@@ -208,19 +223,21 @@ function Group({ group, cards, current, showAll, children, onOpen }) {
 export default function BoardView({ board }) {
   const { data, error, loading, reload, group, setGroup, showAll, setShowAll } = board;
   const [open, setOpen] = useState(null);
-  const cards = data?.cards || [];
-  const of = (id) => cards.filter((c) => c.group === id);
+  const first = !data && !error; // the first report isn't in yet
+  const of = (id) => (first ? null : (data?.cards || []).filter((c) => c.group === id));
+  const waiting = of("waiting")?.length || 0;
   const props = (g) => ({ group: g, cards: of(g.id), current: group === g.id, onOpen: setOpen });
 
   return (
-    <div className="slide-in page">
+    <div className="page">
       <PageHead
         title="Board"
+        loading={first}
         sub={
           data
             ? `Checked ${timeAgo(data.generatedAt)} · from your board, review list and git`
-            : loading
-              ? "Reading your notes…"
+            : first
+              ? "Checking now · from your board, review list and git"
               : `The Board page talks to basecamp serve, which is not reachable (${error})`
         }
         actions={
@@ -249,7 +266,7 @@ export default function BoardView({ board }) {
         </div>
       )}
 
-      {data?.configured && (
+      {(first || data?.configured) && (
         <div className="board">
           {/* Phones and narrow windows show one group at a time */}
           <div className="board-tabs" role="group" aria-label="Groups">
@@ -261,30 +278,30 @@ export default function BoardView({ board }) {
                 onClick={() => setGroup(g.id)}
               >
                 <span>{g.label}</span>
-                <span>{of(g.id).length}</span>
+                <span>{of(g.id)?.length}</span>
               </button>
             ))}
           </div>
           <div className="board-cols">
             <Group {...props(GROUPS[0])} showAll={showAll}>
-              {of("waiting").length > 9 && (
+              {waiting > 9 && (
                 <button
                   className="btn interactive board-more"
-                  data-count={of("waiting").length > 18 ? "many" : "some"}
+                  data-count={waiting > 18 ? "many" : "some"}
                   onClick={() => setShowAll(!showAll)}
                 >
-                  {showAll ? "Show fewer" : `Show all ${of("waiting").length}`}
+                  {showAll ? "Show fewer" : `Show all ${waiting}`}
                 </button>
               )}
             </Group>
             <Group {...props(GROUPS[1])} showAll />
             <Group {...props(GROUPS[2])} showAll />
           </div>
-          <Group {...props(GROUPS[3])} showAll />
+          {/* Below the others, so it waits until their height is known */}
+          {!first && <Group {...props(GROUPS[3])} showAll />}
         </div>
       )}
 
-      {/* Outside .slide-in: its transform would pin a fixed panel to the page, not the window */}
       {open && createPortal(<Details card={open} onClose={() => setOpen(null)} />, document.body)}
     </div>
   );

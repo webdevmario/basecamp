@@ -9,7 +9,17 @@ import {
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
-import { Alert, Badge, CopyButton, ICON, ICON_SM, PageHead, SearchField, clickable } from "./components";
+import {
+  Alert,
+  Badge,
+  CopyButton,
+  ICON,
+  ICON_SM,
+  PageHead,
+  SearchField,
+  Skeleton,
+  clickable,
+} from "./components";
 import { matchTerms } from "./health";
 import { timeAgo } from "./ConfigsView";
 import { getNote } from "./notes";
@@ -202,7 +212,7 @@ function ProjectDetail({ p, note }) {
   const gh = /^[\w.-]+\/[\w.-]+$/.test(p.remote || "") ? `https://github.com/${p.remote}` : null;
   return (
     <div
-      className="slide-in proj-indent"
+      className="fade-in proj-indent"
       style={{
         paddingTop: "0.25rem",
         paddingRight: "1.5rem",
@@ -383,17 +393,27 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
   const [hideClean, setHideClean] = useState(true);
 
   if (!data) {
+    const first = !error; // a retry after a failure keeps the message on screen
     return (
       <div className="page">
         <PageHead
           title="Projects"
+          loading={first}
+          actions={
+            first && (
+              <button className="btn interactive" aria-busy="true">
+                <RefreshCw {...ICON} className="spin" />
+                Check again
+              </button>
+            )
+          }
           sub={
-            loading
+            first
               ? "Checking your repos…"
               : `The Projects page talks to basecamp serve, which is not reachable (${error}). The same check is on the command line:`
           }
         />
-        {!loading && <pre className="code">basecamp projects -pretty</pre>}
+        {first ? <Skeleton tools /> : <pre className="code">basecamp projects -pretty</pre>}
       </div>
     );
   }
@@ -416,7 +436,7 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
   const roots = data.roots || [];
 
   return (
-    <div className="slide-in page">
+    <div className="page">
       <PageHead
         title="Projects"
         sub={

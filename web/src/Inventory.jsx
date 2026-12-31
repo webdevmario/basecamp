@@ -69,6 +69,7 @@ export default function Inventory({
   score,
   go,
   notes,
+  notesReady,
   onOpenNote,
   onOpenVersions,
 }) {
@@ -144,7 +145,7 @@ export default function Inventory({
             );
           })}
         </div>
-      ) : results.length ? (
+      ) : !notesReady ? null /* a note makes its row taller */ : results.length ? (
         results.map((c) => (
           <section key={c.id} className="result-group" aria-label={c.label}>
             {!category && (
