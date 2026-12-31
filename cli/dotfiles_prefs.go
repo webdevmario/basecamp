@@ -440,8 +440,6 @@ func prefsManifest() []configEntry {
 	}
 	// Apps that keep settings in a plain file.
 	out = append(out,
-		configEntry{ID: "ghostty", Label: "Ghostty config", Group: "Apps", Source: "Library/Application Support/com.mitchellh.ghostty/config", RepoPath: "apps/ghostty/config"},
-		configEntry{ID: "ghostty-xdg", Label: "Ghostty config", Group: "Apps", Source: ".config/ghostty/config", RepoPath: "apps/ghostty/xdg-config"},
 		configEntry{ID: "rex-init", Label: "Rex init.lua", Group: "Apps", Source: ".config/rex/init.lua", RepoPath: "apps/rex/init.lua"},
 	)
 	return out
