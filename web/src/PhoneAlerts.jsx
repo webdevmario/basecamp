@@ -98,7 +98,7 @@ export function PhoneAlertsBody({ report, step, here, busy, message, onTurnOn, o
   const phones = data?.phones || [];
   const on = phones.some((p) => p.id === here && !p.stopped);
   return (
-    <div className="slide-in page">
+    <div className="page">
       <PageHead
         title="Phone alerts"
         sub="Tells you on your phone when a new device joins your network."
@@ -146,12 +146,15 @@ export default function PhoneAlerts() {
   const report = useReport("/api/push");
   const [step, setStep] = useState(() => phoneStep(window));
   const [here, setHere] = useState(null); // this phone's id
+  const [known, setKnown] = useState(step !== "ready"); // whether this phone has alerts on is known
   const [busy, setBusy] = useState(null); // "on", "test" or the id of the phone being removed
   const [message, setMessage] = useState(null);
 
   useEffect(() => {
     if (step !== "ready") return;
-    thisPhone().then(setHere, (err) => setMessage({ tone: "error", text: err.message }));
+    thisPhone()
+      .then(setHere, (err) => setMessage({ tone: "error", text: err.message }))
+      .finally(() => setKnown(true));
   }, [step]);
 
   const run = async (what, action) => {
@@ -170,7 +173,8 @@ export default function PhoneAlerts() {
 
   return (
     <PhoneAlertsBody
-      report={report}
+      // Both answers first, or "This phone" shows for a moment on a phone that is already set up
+      report={known ? report : { ...report, data: null }}
       step={step}
       here={here}
       busy={busy}

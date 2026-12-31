@@ -8,7 +8,7 @@ import { generatePlaybook } from "./playbook";
 import { useNotes, getNote } from "./notes";
 import NoteModal from "./NoteModal";
 import VersionDetail from "./VersionDetail";
-import ConfigsView from "./ConfigsView";
+import ConfigsView, { useConfigs } from "./ConfigsView";
 import BoardView, { useBoard } from "./BoardView";
 import ChangesView, { useChanges, changesCount } from "./ChangesView";
 import DevicesView, { useDevices, devicesCount } from "./DevicesView";
@@ -38,8 +38,7 @@ const PAGES = {
 };
 
 export default function App() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(null); // null until the last scan is read
   const [error, setError] = useState(null);
   const [route, setRoute] = useState(() => location.hash.slice(1));
   const main = useRef(null);
@@ -49,7 +48,7 @@ export default function App() {
   const [scanError, setScanError] = useState(null);
   const [modalItem, setModalItem] = useState(null);
   const [versionItem, setVersionItem] = useState(null);
-  const [notes, saveNote, notesError] = useNotes();
+  const [notes, saveNote, notesError, notesReady] = useNotes();
   const [navOpen, setNavOpen] = useState(false); // the sidebar drawer on phones
   const jobs = useJobs();
   const changes = useChanges();
@@ -57,6 +56,7 @@ export default function App() {
   const projects = useProjects();
   const claude = useClaude();
   const board = useBoard();
+  const configs = useConfigs();
   const dismissMenu = () => {
     setNavOpen(false);
     requestAnimationFrame(() => menu.current?.focus());
@@ -89,13 +89,9 @@ export default function App() {
         return r.json();
       })
       .then(readScan)
-      .then((d) => {
-        setData(d);
-        setLoading(false);
-      })
+      .then(setData)
       .catch((err) => {
         setData(EMPTY_DATA);
-        setLoading(false);
         setError(err.message);
       });
   }, []);
@@ -109,17 +105,23 @@ export default function App() {
     if (next === "claude" && !claude.loading) claude.reload();
   };
 
-  // Read the notes when the page opens, by a tap or a direct link, not on every other page
+  // Read these two when their page opens, by a tap or a direct link, not on every other page
   useEffect(() => {
-    if (route === "board") board.reload();
+    if (route === "board") void board.reload();
+    if (route === "configs") void configs.reload();
   }, [route]); // oxlint-disable-line react-hooks/exhaustive-deps -- only when the page changes
 
   const cat = data?.categories.find((c) => c.id === route);
-  const view = cat?.id ?? (Object.hasOwn(PAGES, route) ? route : "overview");
+  const loaded = !!data;
+  const isPage = Object.hasOwn(PAGES, route);
+  // A category page waits for the scan (which names it) and the notes (which make its rows taller)
+  const pending = !!route && !isPage && (!data || (!!cat && !notesReady));
+  const view = cat?.id ?? (isPage || pending ? route : "overview");
   useEffect(() => {
     main.current?.scrollTo(0, 0);
+    if (!loaded && !PAGES[view]) return; // its name comes with the scan
     document.title = (PAGES[view] || cat?.label || "Overview") + " · basecamp";
-  }, [view, cat?.label]);
+  }, [view, cat?.label, loaded]);
 
   const healthMap = useMemo(() => {
     if (!data?.categories) return {};
@@ -158,14 +160,6 @@ export default function App() {
       .finally(() => setScanning(false));
   };
 
-  if (loading) {
-    return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100vh" }}>
-        <p className="weak">Loading scan data…</p>
-      </div>
-    );
-  }
-
   const jobCount = jobsCount(jobs);
 
   return (
@@ -193,7 +187,7 @@ export default function App() {
         <div className="brand">
           <img src="/favicon.svg?v=2" alt="" width="32" height="32" />
           <div>
-            basecamp<div className="weak tiny">{data.meta.hostname}</div>
+            basecamp<div className="weak tiny">{data?.meta.hostname || "\u00a0"}</div>
           </div>
           <button
             ref={close}
@@ -247,8 +241,8 @@ export default function App() {
             count={claudeCount(claude)}
             onClick={() => go("claude")}
           />
-          {data.categories.length > 0 && <div className="eyebrow">Inventory</div>}
-          {data.categories.map((c) => {
+          {data?.categories.length > 0 && <div className="eyebrow">Inventory</div>}
+          {data?.categories.map((c) => {
             const h = healthMap[c.id];
             const issues = h.issues;
             return (
@@ -262,20 +256,30 @@ export default function App() {
               />
             );
           })}
-          <div className="eyebrow">Settings and backup</div>
-          <NavItem
-            id="alerts"
-            label="Phone alerts"
-            current={view === "alerts"}
-            onClick={() => go("alerts")}
-          />
-          <NavItem id="configs" label="Configs" current={view === "configs"} onClick={() => go("configs")} />
-          <NavItem
-            id="playbook"
-            label="Setup playbook"
-            current={view === "playbook"}
-            onClick={() => go("playbook")}
-          />
+          {/* Below the categories, so these wait until the scan says how many there are */}
+          {data && (
+            <>
+              <div className="eyebrow">Settings and backup</div>
+              <NavItem
+                id="alerts"
+                label="Phone alerts"
+                current={view === "alerts"}
+                onClick={() => go("alerts")}
+              />
+              <NavItem
+                id="configs"
+                label="Configs"
+                current={view === "configs"}
+                onClick={() => go("configs")}
+              />
+              <NavItem
+                id="playbook"
+                label="Setup playbook"
+                current={view === "playbook"}
+                onClick={() => go("playbook")}
+              />
+            </>
+          )}
         </div>
 
         <div style={{ padding: "1rem 1rem 1.25rem", borderTop: "1px solid var(--stroke-weak)" }}>
@@ -285,9 +289,11 @@ export default function App() {
             Run scan
           </button>
           <div className="weak tiny" style={{ marginTop: "0.5rem" }}>
-            {data.meta.lastScan
-              ? `Last scan ${new Date(data.meta.lastScan).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
-              : "No scan yet"}
+            {!data
+              ? "\u00a0"
+              : data.meta.lastScan
+                ? `Last scan ${new Date(data.meta.lastScan).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
+                : "No scan yet"}
           </div>
         </div>
       </nav>
@@ -314,7 +320,7 @@ export default function App() {
         ) : view === "alerts" ? (
           <PhoneAlerts />
         ) : view === "configs" ? (
-          <ConfigsView />
+          <ConfigsView configs={configs} />
         ) : error ? (
           <div className="page">
             <PageHead
@@ -333,30 +339,40 @@ go build -o basecamp .
 ./basecamp scan -o ~/.basecamp/scan.json
 ./basecamp serve`}</pre>
           </div>
+        ) : pending ? (
+          <div className="page" />
         ) : view === "playbook" ? (
-          <div className="slide-in page">
+          <div className="page">
             <PageHead
               title="Setup playbook"
+              loading={!data}
               sub="Sets up a new Mac like this one. Items marked for review are left out."
-              actions={<PlaybookActions script={playbook} hostname={data.meta.hostname} />}
+              actions={<PlaybookActions script={playbook} hostname={data?.meta.hostname} />}
             />
-            <pre className="code" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-              {playbook}
-            </pre>
+            {data && (
+              <pre className="code" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+                {playbook}
+              </pre>
+            )}
           </div>
         ) : (
-          <div key={view} className="slide-in page">
-            {!cat && <Overview meta={data.meta} jobs={jobs} projects={projects} claude={claude} go={go} />}
-            <Inventory
-              categories={data.categories}
-              category={cat}
-              healthMap={healthMap}
-              score={cat ? healthMap[cat.id].score : globalHealth(data.categories)}
-              go={go}
-              notes={notes}
-              onOpenNote={setModalItem}
-              onOpenVersions={setVersionItem}
-            />
+          <div key={view} className="page">
+            {!cat && !data && <PageHead title="Overview" sub="Reading the last scan…" />}
+            {!cat && data && (
+              <Overview meta={data.meta} jobs={jobs} projects={projects} claude={claude} go={go} />
+            )}
+            {data && (
+              <Inventory
+                categories={data.categories}
+                category={cat}
+                healthMap={healthMap}
+                score={cat ? healthMap[cat.id].score : globalHealth(data.categories)}
+                go={go}
+                notes={notes}
+                onOpenNote={setModalItem}
+                onOpenVersions={setVersionItem}
+              />
+            )}
           </div>
         )}
       </main>

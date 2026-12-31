@@ -18,7 +18,8 @@ function Report({ id, title, source, metric, status, go }) {
         {title}
       </span>
       <ChevronRight {...ICON} className="report-arrow" />
-      <span className="report-value">{!data ? " " : metric}</span>
+      {/* A blank number is as tall as a real one, so the card keeps its height */}
+      <span className="report-value">{data ? metric : <strong>{"\u00a0"}</strong>}</span>
       <Badge tone={message.tone}>{message.text}</Badge>
     </button>
   );

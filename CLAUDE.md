@@ -163,8 +163,8 @@ screen and says so. Notes that don't load say so too, and what's written meanwhi
   row, a name or a path from them in this repo, its tests or a PR. Rows marked `private` have their
   details dropped in Go, before the API answers. Open PRs (`gh search prs`, cached 5 minutes) are the
   page's one network call; everything else is offline.
-- A `position: fixed` element inside `.slide-in` is pinned to the page, not the window (the animation
-  leaves a transform). Render dialogs outside it, or with `createPortal` as `BoardView.jsx` does.
+- Dialogs open from inside `.page`. Animate a page with opacity only: a transform would pin a `position: fixed`
+  dialog to the page, not the window.
 
 ## Design and usability rules (2026-12-11 usability pass)
 
@@ -201,6 +201,11 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   the opener. Labels sit above fields with the hint between; no placeholder text.
 - Nothing moves after a tap: busy buttons keep their label with `aria-busy` (dimmed, icon spins); a
   label that changes reserves the longer width (Copy script/Copied).
+- Nothing moves while a page loads (Mario, 2026-12-30). The menu and the page's title are there from the first moment
+  and stay put. What loads fades in where it stays, and nothing visible may sit below something whose height isn't
+  known yet: leave it out until it is. A new page passes `loading` to `<PageHead>` for its first load (its buttons
+  wait, without losing their space) and gives `sub` a line from the start. A report that takes over about 0.2 s shows
+  `<Skeleton>`, shaped like the page. Reports live in `App.jsx`, so coming back to a page shows the last one.
 - No disabled buttons: hide an action that can't run (Configs' Save when nothing changed) and say why.
 - Copy: sentence case, verb + noun labels (Run scan, Save note, Reload jobs), errors say what to do.
   Category names come from the Go scanners (`Label:`), also in sentence case.
@@ -212,6 +217,9 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-30)
 
+- **Steady loading** (2026-12-30, branch `claude/steady-loading`): something moved on every page while it loaded; now
+  nothing does, measured in Chromium at phone, tablet and desktop widths with slowed-down reports. The slow reports themselves are as slow
+  as before (Configs about 5 s, Projects and Board just under 2 s).
 - **VS Code removed** (live 2026-12-30, PR 51): Mario stopped using it, so the scan category, its part of the
   setup playbook and its entries in the config backup are gone. Zed settings are still saved. His old settings and workspaces are in the
   private dotfiles repo under `archive/vscode`.

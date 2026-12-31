@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { Alert, Badge, ICON, ICON_SM, PageHead, Section, clickable } from "./components";
+import { Alert, Badge, ICON, ICON_SM, PageHead, Section, Skeleton, clickable } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { useReport } from "./useReport";
 
@@ -96,17 +96,27 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
   const { data, error, loading, reload } = claude;
 
   if (!data) {
+    const first = !error; // a retry after a failure keeps the message on screen
     return (
       <div className="page">
         <PageHead
           title="Claude"
+          loading={first}
+          actions={
+            first && (
+              <button className="btn interactive" aria-busy="true">
+                <RefreshCw {...ICON} className="spin" />
+                Check again
+              </button>
+            )
+          }
           sub={
-            loading
-              ? "Reading your Claude setup…"
+            first
+              ? "Checking now · Claude Code and the desktop app on this Mac"
               : `The Claude page talks to basecamp serve, which is not reachable (${error}). The same check is on the command line:`
           }
         />
-        {!loading && <pre className="code">basecamp claude -pretty</pre>}
+        {first ? <Skeleton /> : <pre className="code">basecamp claude -pretty</pre>}
       </div>
     );
   }
@@ -121,7 +131,7 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
   const mem = data.memory || {};
 
   return (
-    <div className="slide-in page">
+    <div className="page">
       <PageHead
         title="Claude"
         sub={`Checked ${timeAgo(data.generatedAt)} · Claude Code and the desktop app on this Mac`}

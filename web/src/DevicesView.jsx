@@ -361,7 +361,7 @@ function CheckProblems({ devices: { data, error }, checkFailed, now }) {
 }
 
 export default function DevicesView({ devices, now = Date.now() }) {
-  const { data, reload } = devices;
+  const { data, error, reload } = devices;
   const [sort, setSort] = useSort();
   const [open, setOpen] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -404,10 +404,15 @@ export default function DevicesView({ devices, now = Date.now() }) {
 
   return (
     <>
-      <div className="slide-in page">
+      <div className="page">
         <PageHead
           title="Devices"
-          sub={data?.checkedAt && `Checked ${timeAgo(data.checkedAt, now)} · ${here} on your network now`}
+          loading={!data && !error}
+          sub={
+            data
+              ? data.checkedAt && `Checked ${timeAgo(data.checkedAt, now)} · ${here} on your network now`
+              : !error && "Reading the last check…"
+          }
           actions={
             <>
               <select

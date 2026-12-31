@@ -1,7 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, CloudUpload, RefreshCw } from "lucide-react";
-import { Alert, Badge, ICON, ICON_SM, PageHead, SearchField, Section, clickable } from "./components";
+import {
+  Alert,
+  Badge,
+  ICON,
+  ICON_SM,
+  PageHead,
+  SearchField,
+  Section,
+  Skeleton,
+  clickable,
+} from "./components";
 import { matchTerms } from "./health";
+import { useReport } from "./useReport";
 
 // Configs tab: what basecamp keeps saved in the private dotfiles repo.
 // Data comes from `basecamp serve` (GET /api/dotfiles, POST /api/dotfiles/save).
@@ -24,10 +35,8 @@ const STATUS_HELP = {
   error: "Not copied.",
 };
 
-export async function fetchDotfiles() {
-  const r = await fetch("/api/dotfiles", { cache: "no-store" });
-  if (!r.ok) throw new Error(`basecamp API answered ${r.status}`);
-  return r.json();
+export function useConfigs() {
+  return useReport("/api/dotfiles", { auto: false }); // App reads it when the page opens
 }
 
 export async function saveDotfiles() {
@@ -125,28 +134,13 @@ function FileRow({ f, open, onToggle }) {
   );
 }
 
-export default function ConfigsView() {
-  const [status, setStatus] = useState(null);
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(true);
+export default function ConfigsView({ configs }) {
+  const { data: status, error, loading, reload: load } = configs;
   const [saving, setSaving] = useState(false);
   const [lastResult, setLastResult] = useState(null);
   const [openRows, setOpenRows] = useState({});
   const [query, setQuery] = useState("");
   const [onlyPending, setOnlyPending] = useState(false);
-
-  const load = useCallback(() => {
-    setLoading(true);
-    fetchDotfiles()
-      .then((s) => {
-        setStatus(s);
-        setError(null);
-      })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(load, [load]);
 
   const save = () => {
     setSaving(true);
@@ -154,7 +148,7 @@ export default function ConfigsView() {
     saveDotfiles()
       .then((res) => {
         setLastResult(res);
-        load();
+        void load();
       })
       .catch((e) => setLastResult({ error: e.message }))
       .finally(() => setSaving(false));
@@ -174,7 +168,7 @@ export default function ConfigsView() {
 
   if (error && !status) {
     return (
-      <div className="slide-in page">
+      <div className="page">
         <PageHead
           title="Configs"
           sub={
@@ -195,9 +189,10 @@ basecamp dotfiles save --push`}</pre>
   const canSave = status?.initialized && (pending > 0 || status?.unpushed > 0);
 
   return (
-    <div className="slide-in page">
+    <div className="page">
       <PageHead
         title="Configs"
+        loading={!status}
         sub={
           status ? (
             <>
@@ -242,52 +237,60 @@ basecamp dotfiles save --push`}</pre>
       {error && <Alert tone="error">Couldn’t refresh configs ({error}). Showing the previous check.</Alert>}
       {lastResult && <SaveNotice res={lastResult} />}
 
-      <div className="card strip">
-        {/* In sync always shows; the others only when there are some */}
-        {["synced", "changed", "new", "blocked", "missing"]
-          .filter((k) => k === "synced" || counts[k] > 0)
-          .map((k) => (
-            <Badge key={k} tone={STATUS[k].tone}>
-              {counts[k] || 0} {STATUS[k].label.toLowerCase()}
-            </Badge>
-          ))}
-      </div>
-      <div className="inventory-tools">
-        <SearchField label="Search config files" value={query} onChange={setQuery} />
-        <label className="check-label">
-          <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} />
-          Hide in-sync files
-        </label>
-        <span role="status" className="weak tiny">
-          {files.length} of {status?.files?.length || 0} files
-        </span>
-      </div>
-
-      <div className="cl-col">
-        {groups.length === 0 && (
-          <div className="card empty">
-            {!status
-              ? "Checking your configs…"
-              : query.trim()
-                ? "No matches. Try another search or show in-sync files."
-                : onlyPending
-                  ? "Everything matches the last save."
-                  : "No configs found."}
+      {!status ? (
+        <Skeleton tools />
+      ) : (
+        <>
+          <div className="card strip">
+            {/* In sync always shows; the others only when there are some */}
+            {["synced", "changed", "new", "blocked", "missing"]
+              .filter((k) => k === "synced" || counts[k] > 0)
+              .map((k) => (
+                <Badge key={k} tone={STATUS[k].tone}>
+                  {counts[k] || 0} {STATUS[k].label.toLowerCase()}
+                </Badge>
+              ))}
           </div>
-        )}
-        {groups.map((g) => (
-          <Section key={g.name} title={g.name} count={g.files.length}>
-            {g.files.map((f) => (
-              <FileRow
-                key={f.repoPath}
-                f={f}
-                open={Boolean(openRows[f.repoPath])}
-                onToggle={() => setOpenRows((o) => ({ ...o, [f.repoPath]: !o[f.repoPath] }))}
+          <div className="inventory-tools">
+            <SearchField label="Search config files" value={query} onChange={setQuery} />
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={onlyPending}
+                onChange={(e) => setOnlyPending(e.target.checked)}
               />
+              Hide in-sync files
+            </label>
+            <span role="status" className="weak tiny">
+              {files.length} of {status.files?.length || 0} files
+            </span>
+          </div>
+
+          <div className="cl-col">
+            {groups.length === 0 && (
+              <div className="card empty">
+                {query.trim()
+                  ? "No matches. Try another search or show in-sync files."
+                  : onlyPending
+                    ? "Everything matches the last save."
+                    : "No configs found."}
+              </div>
+            )}
+            {groups.map((g) => (
+              <Section key={g.name} title={g.name} count={g.files.length}>
+                {g.files.map((f) => (
+                  <FileRow
+                    key={f.repoPath}
+                    f={f}
+                    open={Boolean(openRows[f.repoPath])}
+                    onToggle={() => setOpenRows((o) => ({ ...o, [f.repoPath]: !o[f.repoPath] }))}
+                  />
+                ))}
+              </Section>
             ))}
-          </Section>
-        ))}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

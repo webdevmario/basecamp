@@ -249,12 +249,13 @@ export default function ChangesView({ changes, now = Date.now() }) {
   const stale = data && now - Date.parse(data.checkedAt) > STALE_MS;
 
   const page = (
-    <div className="slide-in page">
+    <div className="page">
       <PageHead
         title="Changes"
         sub={
-          data &&
-          `Checked ${timeAgo(data.checkedAt)} · ${data.startup} startup items · ${data.profiles} configuration ${data.profiles === 1 ? "profile" : "profiles"}`
+          data
+            ? `Checked ${timeAgo(data.checkedAt)} · ${data.startup} startup items · ${data.profiles} configuration ${data.profiles === 1 ? "profile" : "profiles"}`
+            : !error && "Reading the last check…"
         }
         actions={
           pending.length > 1 && (
