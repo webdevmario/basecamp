@@ -23,7 +23,7 @@ Mac (paths, hostnames, keys, dotfile contents).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (PageHead, Section, Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
-  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude page), `ChangesView.jsx` (Changes page) and `changeText.js` (its words and the word diff), `DevicesView.jsx` (Devices page),
+  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude pages) and `claudeGroups.js` (what they list), `ChangesView.jsx` (Changes page) and `changeText.js` (its words and the word diff), `DevicesView.jsx` (Devices page),
   `PhoneAlerts.jsx` and `push.js` (Phone alerts page, `/#alerts`; `web/public/sw.js` shows the alerts on the phone),
   `BoardView.jsx` (Board page), `markdown.jsx` (the little markdown it shows; React elements, never HTML).
 - Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
@@ -219,8 +219,12 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   <steps>`. The 2026-12-11 walkthrough covers every screen; only the Configs checkbox (26px, inside a
   48px label) is flagged, by design.
 
-## Open work (as of 2026-12-30)
+## Open work (as of 2026-12-31)
 
+- **Claude page in three steps** (2026-12-31, branch `claude/claude-pages`): Mario found the one long page overwhelming.
+  Now `/#claude` lists the groups, `/#claude/<group>` is one group, and an item opens in the side panel. Chosen over
+  tabs (never the whole setup at once), cards (long on phones) and lists that unfold in place (they push the rest down).
+  Rows show the first sentence only, and a backup badge only when something isn't saved. The groups are in `claudeGroups.js`.
 - **Custom and default skills** (live 2026-12-30, PR 59): the Claude page lists the skills Mario made or added under
   Custom, and folds Anthropic's to one line. claude.ai's `manifest.json`, beside the synced skills, says whose each one is
   (`source`); one it doesn't list counts as custom, and a list that can't be read shows a warning. Everything else on the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backupSummary, claudeCount, splitSkills } from "../ClaudeView";
+import { backupSummary, claudeCount } from "../ClaudeView";
 
 describe("backupSummary", () => {
   it("puts secrets first, then pending files, then all saved", () => {
@@ -23,18 +23,5 @@ describe("claudeCount", () => {
     expect(claudeCount({ data: { backup: { blocked: 2, pending: 9 } } })).toEqual({ n: 2, tone: "error" });
     expect(claudeCount({ data: { backup: { blocked: 0, pending: 9 } } })).toBeNull();
     expect(claudeCount({ data: null })).toBeNull();
-  });
-});
-
-describe("splitSkills", () => {
-  it("keeps an added skill with the custom ones even when it comes from claude.ai", () => {
-    const { custom, defaults } = splitSkills([
-      { name: "pickup" },
-      { name: "pdf", synced: true, default: true },
-      { name: "lessons", synced: true },
-    ]);
-    expect(custom.map((s) => s.name)).toEqual(["lessons", "pickup"]);
-    expect(defaults.map((s) => s.name)).toEqual(["pdf"]);
-    expect(splitSkills(undefined)).toEqual({ custom: [], defaults: [] });
   });
 });

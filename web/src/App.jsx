@@ -15,6 +15,7 @@ import DevicesView, { useDevices, devicesCount } from "./DevicesView";
 import JobsView, { useJobs, jobsCount } from "./JobsView";
 import ProjectsView, { useProjects, projectsCount } from "./ProjectsView";
 import PhoneAlerts from "./PhoneAlerts";
+import { claudeGroup } from "./claudeGroups";
 import ClaudeView, { useClaude, claudeCount } from "./ClaudeView";
 
 // Fallback data for when no scan.json exists yet
@@ -111,18 +112,20 @@ export default function App() {
     if (route === "configs") void configs.reload();
   }, [route]); // oxlint-disable-line react-hooks/exhaustive-deps -- only when the page changes
 
-  const cat = data?.categories.find((c) => c.id === route);
+  const [page, part] = route.split("/"); // `claude/skills` is a page inside Claude
+  const cat = data?.categories.find((c) => c.id === page);
   const loaded = !!data;
-  const isPage = Object.hasOwn(PAGES, route);
-  const pending = !!route && !isPage && !data; // a category's page is named by the scan
-  const view = cat?.id ?? (isPage || pending ? route : "overview");
+  const isPage = Object.hasOwn(PAGES, page);
+  const pending = !!page && !isPage && !data; // a category's page is named by the scan
+  const view = cat?.id ?? (isPage || pending ? page : "overview");
   useEffect(() => {
     main.current?.scrollTo(0, 0);
-  }, [view]);
+  }, [view, part]);
   useEffect(() => {
     if (!loaded && !PAGES[view]) return; // its name comes with the scan
-    document.title = (PAGES[view] || cat?.label || "Overview") + " · basecamp";
-  }, [view, cat?.label, loaded]);
+    const inside = view === "claude" && claudeGroup(part)?.title;
+    document.title = `${inside ? `${inside} · ` : ""}${PAGES[view] || cat?.label || "Overview"} · basecamp`;
+  }, [view, part, cat?.label, loaded]);
 
   const healthMap = useMemo(() => {
     if (!data?.categories) return {};
@@ -317,7 +320,7 @@ export default function App() {
         ) : view === "projects" ? (
           <ProjectsView projects={projects} notes={notes} onOpenNote={setModalItem} />
         ) : view === "claude" ? (
-          <ClaudeView claude={claude} onOpenConfigs={() => go("configs")} />
+          <ClaudeView claude={claude} part={part} />
         ) : view === "alerts" ? (
           <PhoneAlerts />
         ) : view === "configs" ? (

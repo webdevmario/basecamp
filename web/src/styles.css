@@ -949,13 +949,6 @@ pre.code {
     padding-left: 1.5rem;
   }
 }
-/* Claude page: two columns of sections on wide screens, one below 1280px */
-.cl-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 2rem 1.5rem;
-  align-items: start;
-}
 /* Titled groups: 32 between groups, 12 between a heading and its card, on every page */
 .cl-col {
   display: flex;
@@ -973,6 +966,81 @@ pre.code {
   font-size: var(--text-h4);
   font-weight: 600;
   line-height: 1.4;
+}
+/* Claude pages: the groups, then one group's items (name | one line | state) */
+.cl-card {
+  overflow: hidden;
+}
+.cl-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: var(--tap);
+  margin: -0.75rem 0 0 -0.5rem;
+  padding: 0 0.75rem 0 0.25rem;
+  border-radius: var(--radius-control);
+  color: var(--text-brand);
+}
+.cl-group {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+.cl-group > svg {
+  flex-shrink: 0;
+}
+.cl-group-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.cl-group-title {
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.cl-item {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) auto;
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+.cl-item-name {
+  overflow-wrap: anywhere;
+}
+.cl-item-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-item-end {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.cl-inline-link {
+  color: var(--text-brand);
+}
+.cl-facts > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--stroke-weak);
+}
+.cl-facts > div:first-child {
+  border-top: none;
+}
+.cl-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl-settings {
+  padding: 0.25rem 1.5rem;
 }
 /* name and backup on one line, the description or command under them at full width */
 .cl-grid {
@@ -1202,31 +1270,6 @@ pre.code {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.cl-pair {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-}
-.cl-dl {
-  padding: 0.25rem 1.5rem;
-}
-.cl-dl-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--stroke-weak);
-}
-.cl-dl-row:first-child {
-  border-top: none;
-}
-.cl-dl dd {
-  margin: 0;
-  text-align: right;
-}
 .cl-prefs {
   margin: 0;
   padding: 1rem 1.5rem 1rem 3rem;
@@ -1242,11 +1285,6 @@ pre.code {
   color: var(--text-brand);
   text-decoration: underline;
   text-underline-offset: 0.2em;
-}
-@media (max-width: 1279px) {
-  .cl-cols {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 .branch-grid {
   display: grid;
@@ -1613,8 +1651,21 @@ pre.code {
   .strip .btn {
     margin-left: 0 !important;
   } /* left-aligned once the strip wraps */
-  .cl-dl {
+  .cl-settings {
     padding: 0.25rem 1rem;
+  }
+  .cl-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cl-item-line {
+    grid-area: 2 / 1;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+  .cl-item-end {
+    grid-area: 1 / 2 / span 2;
   }
   .cl-prefs {
     padding: 1rem 1rem 1rem 2.25rem;
