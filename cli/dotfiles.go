@@ -20,10 +20,8 @@ type configEntry struct {
 	ID    string
 	Label string
 	Group string
-	// Source is relative to home, unless Resolve sets it.
+	// Source is relative to home.
 	Source string
-	// Resolve finds Source at run time (iTerm2 may load prefs from a custom folder).
-	Resolve func(env *dotEnv) string
 	// RepoPath is where the copy lives in the dotfiles repo (a folder for Dir entries).
 	RepoPath string
 	Dir      bool
@@ -58,11 +56,9 @@ var configManifest = append([]configEntry{
 	{ID: "gitignore-global", Label: ".gitignore_global", Group: "Git and SSH", Source: ".gitignore_global", RepoPath: "git/.gitignore_global"},
 	{ID: "ssh-config", Label: "ssh config", Group: "Git and SSH", Source: ".ssh/config", RepoPath: "ssh/config"},
 
-	{ID: "iterm2", Label: "iTerm2 preferences", Group: "Terminal", Resolve: itermPrefsPath, RepoPath: "iterm2/com.googlecode.iterm2.plist", PlistXML: true},
-	{ID: "iterm2-dynamic", Label: "iTerm2 Dynamic Profiles", Group: "Terminal", Source: "Library/Application Support/iTerm2/DynamicProfiles", RepoPath: "iterm2/DynamicProfiles", Dir: true},
-
 	{ID: "zed-settings", Label: "Zed settings", Group: "Editors", Source: ".config/zed/settings.json", RepoPath: "zed/settings.json"},
 	{ID: "zed-keymap", Label: "Zed keymap", Group: "Editors", Source: ".config/zed/keymap.json", RepoPath: "zed/keymap.json"},
+	{ID: "zed-tasks", Label: "Zed tasks", Group: "Editors", Source: ".config/zed/tasks.json", RepoPath: "zed/tasks.json"},
 	{ID: "vimrc", Label: ".vimrc", Group: "Editors", Source: ".vimrc", RepoPath: "vim/.vimrc"},
 	{ID: "nvim", Label: "Neovim config", Group: "Editors", Source: ".config/nvim", RepoPath: "nvim", Dir: true},
 	{ID: "editorconfig", Label: ".editorconfig", Group: "Editors", Source: ".editorconfig", RepoPath: "editors/.editorconfig"},
@@ -181,11 +177,7 @@ func collectEntry(env *dotEnv, entry configEntry) []*configFile {
 		return []*configFile{&f}
 	}
 
-	src := entry.Source
-	if entry.Resolve != nil {
-		src = entry.Resolve(env)
-	}
-	src = env.abs(src)
+	src := env.abs(entry.Source)
 
 	if entry.Dir {
 		var keep func(string) bool
@@ -334,22 +326,6 @@ func genBrewfile(env *dotEnv) ([]byte, error) {
 		return nil, fmt.Errorf("brew bundle dump failed: %v", err)
 	}
 	return out, nil
-}
-
-// itermPrefsPath follows iTerm2's "load preferences from a custom folder" setting.
-func itermPrefsPath(env *dotEnv) string {
-	if out, err := env.Run("defaults", "read", "com.googlecode.iterm2", "LoadPrefsFromCustomFolder"); err == nil && strings.TrimSpace(string(out)) == "1" {
-		if dir, err := env.Run("defaults", "read", "com.googlecode.iterm2", "PrefsCustomFolder"); err == nil {
-			d := expandHomeIn(env.Home, strings.TrimSpace(string(dir)))
-			if d != "" {
-				p := filepath.Join(d, "com.googlecode.iterm2.plist")
-				if _, err := os.Stat(p); err == nil {
-					return p
-				}
-			}
-		}
-	}
-	return filepath.Join(env.Home, "Library/Preferences/com.googlecode.iterm2.plist")
 }
 
 func expandHomeIn(home, p string) string {

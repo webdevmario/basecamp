@@ -244,19 +244,14 @@ func TestForbiddenFilesNeverCopied(t *testing.T) {
 func TestGeneratedAndPlistEntries(t *testing.T) {
 	env := testEnv(t, []configEntry{
 		{ID: "brewfile", Label: "Brewfile", Group: "Packages", RepoPath: "brew/Brewfile", Generate: genBrewfile, RestoreHint: "brew bundle --file=brew/Brewfile"},
-		{ID: "iterm2", Label: "iTerm2 preferences", Group: "Terminal", Resolve: itermPrefsPath, RepoPath: "iterm2/prefs.plist", PlistXML: true},
+		{ID: "app", Label: "App preferences", Group: "Apps", Source: "Library/Preferences/app.plist", RepoPath: "app/prefs.plist", PlistXML: true},
 	})
-	custom := filepath.Join(env.Home, "iCloud", "iterm2")
-	writeHome(t, env, "iCloud/iterm2/com.googlecode.iterm2.plist", "binary plist")
+	writeHome(t, env, "Library/Preferences/app.plist", "binary plist")
 	env.Run = func(name string, args ...string) ([]byte, error) {
 		cmd := name + " " + strings.Join(args, " ")
 		switch {
 		case strings.HasPrefix(cmd, "brew bundle dump"):
 			return []byte("brew \"git\"\n"), nil
-		case strings.HasSuffix(cmd, "LoadPrefsFromCustomFolder"):
-			return []byte("1\n"), nil
-		case strings.HasSuffix(cmd, "PrefsCustomFolder"):
-			return []byte(custom + "\n"), nil
 		case strings.HasPrefix(cmd, "plutil -convert xml1"):
 			return []byte("<plist>xml</plist>\n"), nil
 		}
@@ -267,8 +262,8 @@ func TestGeneratedAndPlistEntries(t *testing.T) {
 	for _, f := range files {
 		got[f.RepoPath] = f
 	}
-	if f := got["iterm2/prefs.plist"]; f == nil || f.Source != "~/iCloud/iterm2/com.googlecode.iterm2.plist" || string(f.current) != "<plist>xml</plist>\n" {
-		t.Fatalf("iterm2 = %+v", f)
+	if f := got["app/prefs.plist"]; f == nil || f.Source != "~/Library/Preferences/app.plist" || string(f.current) != "<plist>xml</plist>\n" {
+		t.Fatalf("app prefs = %+v", f)
 	}
 	if f := got["brew/Brewfile"]; f == nil || f.Status != statusNew {
 		t.Fatalf("Brewfile = %+v", f)
