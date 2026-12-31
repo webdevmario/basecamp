@@ -69,3 +69,31 @@ func TestBuildClaudeReport(t *testing.T) {
 		t.Fatalf("backup = %#v plugins = %#v", rep.Backup, rep.Plugins)
 	}
 }
+
+func TestAddedSkills(t *testing.T) {
+	env := testEnv(t, claudeManifest)
+	for _, name := range []string{"morning", "pdf", "report", "unlisted"} {
+		writeHome(t, env, ".claude/skills/synced/b/"+name+"/SKILL.md", "---\nname: "+name+"\n---\n")
+	}
+	defaults := func() map[string]bool {
+		got := map[string]bool{}
+		for _, s := range buildClaudeReport(env, t.TempDir()).Skills {
+			got[s.Name] = s.Default
+		}
+		return got
+	}
+	for _, manifest := range []string{"", "not json"} {
+		if manifest != "" {
+			writeHome(t, env, ".claude/skills/synced/b/manifest.json", manifest)
+		}
+		if got := defaults(); len(got) != 4 || !got["report"] || !got["pdf"] {
+			t.Fatalf("manifest %q: %v", manifest, got)
+		}
+	}
+	writeHome(t, env, ".claude/skills/synced/b/manifest.json",
+		`{"skills":[{"name":"morning","source":"anthropic-example"},{"name":"pdf","source":"anthropic"},{"name":"report","source":"plugin"}]}`)
+	got := defaults()
+	if !got["morning"] || !got["pdf"] || got["report"] || !got["unlisted"] {
+		t.Fatalf("defaults = %v", got)
+	}
+}

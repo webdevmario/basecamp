@@ -60,7 +60,8 @@ type ClaudeSkill struct {
 	Path        string `json:"path"`
 	Files       int    `json:"files"`
 	Modified    string `json:"modified,omitempty"`
-	Synced      bool   `json:"synced,omitempty"` // from claude.ai, restored by signing in
+	Synced      bool   `json:"synced,omitempty"`  // from claude.ai, restored by signing in
+	Default     bool   `json:"default,omitempty"` // one of Anthropic's, not something the user added
 	Backup      string `json:"backup"`
 }
 
@@ -202,7 +203,7 @@ func buildClaudeReport(env *dotEnv, dataDir string) ClaudeReport {
 	}
 	desktopBackup = idx.of(filepath.Join(home, claudeDesktopConfig))
 
-	// Skills: your own, then the ones claude.ai syncs down.
+	// Skills: the ones in the folder, then the ones claude.ai syncs down (Anthropic's and the user's own).
 	skillsDir := filepath.Join(claudeDir, "skills")
 	for _, dir := range subdirs(skillsDir) {
 		if filepath.Base(dir) == "synced" {
@@ -214,9 +215,11 @@ func buildClaudeReport(env *dotEnv, dataDir string) ClaudeReport {
 		}
 	}
 	for _, bucket := range subdirs(filepath.Join(skillsDir, "synced")) {
+		added := addedSkills(bucket)
 		for _, dir := range subdirs(bucket) {
 			if s, ok := readSkill(env, dir); ok {
 				s.Synced = true
+				s.Default = !added[filepath.Base(dir)]
 				s.Backup = backupNone
 				rep.Skills = append(rep.Skills, s)
 			}
@@ -331,6 +334,31 @@ func subdirs(dir string) []string {
 		}
 	}
 	return out
+}
+
+// addedSkills names the synced skills that aren't Anthropic's, from the manifest claude.ai keeps
+// beside them. A skill the manifest doesn't cover counts as Anthropic's, as nearly all of them are.
+func addedSkills(bucket string) map[string]bool {
+	added := map[string]bool{}
+	data, err := os.ReadFile(filepath.Join(bucket, "manifest.json"))
+	if err != nil {
+		return added // no manifest: nothing says a skill was added
+	}
+	var manifest struct {
+		Skills []struct {
+			Name   string `json:"name"`
+			Source string `json:"source"` // "anthropic", "anthropic-example", "plugin" ...
+		} `json:"skills"`
+	}
+	if json.Unmarshal(data, &manifest) != nil {
+		return added // unreadable: same as no manifest
+	}
+	for _, s := range manifest.Skills {
+		if s.Source != "" && !strings.HasPrefix(s.Source, "anthropic") {
+			added[s.Name] = true
+		}
+	}
+	return added
 }
 
 // readSkill reads a folder holding SKILL.md: its front matter name and description,

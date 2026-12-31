@@ -988,6 +988,12 @@ pre.code {
   align-items: baseline;
   gap: 0 0.75rem;
 }
+/* A list folded to one line */
+.cl-fold {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
 /* Changes: the same parts in three columns when there's room, so every row lines up */
 .chg-row {
   grid-template-columns: minmax(0, 1fr);

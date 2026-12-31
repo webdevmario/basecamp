@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, RefreshCw } from "lucide-react";
 import { Alert, Badge, ICON, ICON_SM, PageHead, Section, Skeleton, clickable } from "./components";
 import { timeAgo } from "./ConfigsView";
 import { useReport } from "./useReport";
@@ -92,6 +92,31 @@ function SkillList({ skills, empty }) {
   ));
 }
 
+/** Custom skills (made or added by the user, by name) and the ones that come with Claude. */
+export function splitSkills(skills) {
+  const all = skills || [];
+  return {
+    custom: all.filter((s) => !s.default).sort((a, b) => a.name.localeCompare(b.name)),
+    defaults: all.filter((s) => s.default),
+  };
+}
+
+// The skills that come with Claude, folded to one line: there is nothing to look after there.
+function DefaultSkills({ skills }) {
+  const [open, setOpen] = useState(false);
+  if (!skills.length) return <div className="empty">None on this Mac.</div>;
+  const Chev = open ? ChevronDown : ChevronRight;
+  return (
+    <>
+      <div {...clickable(() => setOpen((v) => !v), open)} className="cl-fold row interactive">
+        <Chev {...ICON} />
+        {skills.length} default {skills.length === 1 ? "skill" : "skills"}
+      </div>
+      {open && <SkillList skills={skills} />}
+    </>
+  );
+}
+
 export default function ClaudeView({ claude, onOpenConfigs }) {
   const { data, error, loading, reload } = claude;
 
@@ -121,9 +146,7 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
     );
   }
 
-  const skills = data.skills || [];
-  const own = skills.filter((s) => !s.synced);
-  const synced = skills.filter((s) => s.synced);
+  const { custom, defaults } = splitSkills(data.skills);
   const hooks = data.hooks || [];
   const mcp = data.mcpServers || [];
   const plugins = data.plugins || [];
@@ -161,7 +184,7 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
           </span>
         )}
         <span className="stat">
-          <strong>{own.length}</strong>
+          <strong>{custom.length}</strong>
           <span className="weak">skills</span>
         </span>
         <span className="stat">
@@ -179,8 +202,12 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
 
       <div className="cl-cols">
         <div className="cl-col">
-          <Section title="Your skills" count={own.length} sub="In ~/.claude/skills. Saved with your configs.">
-            <SkillList skills={own} empty="No skills of your own yet." />
+          <Section
+            title="Custom skills"
+            count={custom.length}
+            sub="Made or added by you. The ones on this Mac are saved with your configs."
+          >
+            <SkillList skills={custom} empty="No custom skills yet." />
           </Section>
 
           <Section
@@ -242,11 +269,10 @@ export default function ClaudeView({ claude, onOpenConfigs }) {
           </Section>
 
           <Section
-            title="Skills from claude.ai"
-            count={synced.length}
-            sub="Synced from your account. Signing in on a new Mac brings them back."
+            title="Default Claude skills"
+            sub="Made by Anthropic. Signing in on a new Mac brings them back."
           >
-            <SkillList skills={synced} empty="None synced." />
+            <DefaultSkills skills={defaults} />
           </Section>
         </div>
 
