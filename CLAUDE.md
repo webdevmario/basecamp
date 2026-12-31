@@ -221,9 +221,10 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2026-12-30)
 
-- **Custom and default skills** (2026-12-30, branch `claude/custom-skills`): the Claude page lists the skills Mario made or
-  added under Custom, and folds Anthropic's to one line. claude.ai's `manifest.json`, beside the synced skills, says whose each
-  one is (`source`); one it doesn't list counts as custom, and a list that can't be read shows a warning. Everything else on the page is something he added, so it has no label.
+- **Custom and default skills** (live 2026-12-30, PR 59): the Claude page lists the skills Mario made or added under
+  Custom, and folds Anthropic's to one line. claude.ai's `manifest.json`, beside the synced skills, says whose each one is
+  (`source`); one it doesn't list counts as custom, and a list that can't be read shows a warning. Everything else on the
+  page is something he added, so it has no label.
 - **Steady loading** (live 2026-12-30, PR 54): something moved on every page while it loaded; now
   nothing does, measured in Chromium at phone, tablet and desktop widths with slowed-down reports. The slow reports themselves are as slow
   as before (Configs about 5 s, Projects and Board just under 2 s). The placeholders pulse slowly while they wait
