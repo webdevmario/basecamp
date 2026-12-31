@@ -383,12 +383,14 @@ export function PageHead({ title, sub, aside, actions, loading }) {
 const ROWS = ["55%", "40%", "65%", "45%", "60%", "50%"]; // widths, so it reads as a list
 
 /** Holds the place of a report that takes a while the first time, in the shape of the page it becomes. */
-export function Skeleton({ tools }) {
+export function Skeleton({ tools, strip = true }) {
   return (
     <div className="skeleton" aria-hidden="true">
-      <div className="card strip">
-        <span className="bone" style={{ width: "18rem", height: "1.5rem" }} />
-      </div>
+      {strip && (
+        <div className="card strip">
+          <span className="bone" style={{ width: "18rem", height: "1.5rem" }} />
+        </div>
+      )}
       {tools && (
         <div className="inventory-tools">
           <div className="search-field">
