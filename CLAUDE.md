@@ -221,7 +221,7 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2027-01-01)
 
-- **Device history** (2027-01-01, branch `claude/device-history`, waiting for Mario to see it): for a device nobody could
+- **Device history** (live 2027-01-01, PR 65): for a device nobody could
   identify. Each check notes who is home (`stays` in `devices.json`, 30 days; the page shows 7). Details shows a bar per day, and
   which of Mario's devices come and go with it, or take turns with it: that is what a device does when it moves between the
   router and the extender and its two addresses aren't joined. Shown from two matches and two thirds of the moves. An unnamed
