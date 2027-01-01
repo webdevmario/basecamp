@@ -221,11 +221,12 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2027-01-01)
 
-- **Device history** (live 2027-01-01, PR 65): for a device nobody could
+- **Device history** (live 2027-01-01, PRs 65 and 67): for a device nobody could
   identify. Each check notes who is home (`stays` in `devices.json`, 30 days; the page shows 7). Details shows a bar per day, and
   which of Mario's devices come and go with it, or take turns with it: that is what a device does when it moves between the
   router and the extender and its two addresses aren't joined. Shown from two matches and two thirds of the moves. An unnamed
   device that was gone for 3 hours alerts again when it returns. Time without checks never counts as being gone.
+  A device that wasn't home in the days shown gets one line, "Last here ...", instead of a chart (Mario found the first day confusing).
 - **Tidy up on the Projects page** (live 2027-01-01, PR 63): Mario asked for a button instead
   of commands to copy. It removes local branches whose every commit is on the default branch or a remote, and git's memory of
   worktrees whose folder is gone, unless one of those holds commits that are on no branch (then it needs attention). The server works out what goes, never the page, and logs each branch with its commit. Worktree
