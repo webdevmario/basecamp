@@ -48,6 +48,8 @@ type seenDevice struct {
 	SameAs    string     `json:"sameAs,omitempty"` // the device this is another address of
 	Beside    string     `json:"beside,omitempty"` // since when both have been here at once
 	Apart     bool       `json:"apart,omitempty"`  // they stayed, so it is another device with the same name
+	Stays     []stay     `json:"stays,omitempty"`  // when it was home (devices_history.go)
+	Back      string     `json:"back,omitempty"`   // it came back and that wasn't announced yet: when it was last seen before
 }
 
 type devicesSnapshot struct {
@@ -55,6 +57,7 @@ type devicesSnapshot struct {
 	CheckedAt   string                `json:"checkedAt"` // the last check that worked
 	Devices     map[string]seenDevice `json:"devices"`
 	Errors      []string              `json:"errors"`
+	Checks      []stay                `json:"checks,omitempty"`      // when the checks ran
 	Extenders   []string              `json:"extenders,omitempty"`   // their hardware addresses
 	MakersTried string                `json:"makersAsked,omitempty"` // the last download, worked or not
 }
@@ -143,6 +146,7 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 		snap.Errors = append(snap.Errors, "Couldn't look for quiet devices, so some may be missing. "+allowLocalNetwork)
 	}
 
+	before, checked := lastSeenBy(snap, named), snap.CheckedAt
 	stoodFor := learnExtenders(&snap, behind, named)
 	recordDevices(&snap, found, behind, stoodFor, env.Now)
 	snap.Started, snap.CheckedAt = true, fmtTime(env.Now)
@@ -152,6 +156,8 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 	addDetails(env, home, &snap)
 	addLinks(env, home, &snap)
 	wait := matchDevices(&snap, named, env.Now)
+	recordStays(&snap, env.Now)
+	markReturns(&snap, named, before, checked)
 
 	var fresh []string
 	for id, d := range snap.Devices {
@@ -174,12 +180,22 @@ func runDevices(dataDir string, env devicesEnv, send func(title, body string) er
 			}
 		}
 	}
+	notifyReturns(&snap, send)
 	return saveWatchFile(seenPath, snap)
 }
 
 const allowLocalNetwork = "Allow basecamp in System Settings > Privacy & Security > Local Network"
 
 func devicesNotification(ids []string, all map[string]seenDevice) notification {
+	n := notification{title: "New device on your network", body: describeDevices(ids, all)}
+	if len(ids) > 1 {
+		n.title = fmt.Sprintf("%d new devices on your network", len(ids))
+	}
+	return n
+}
+
+// describeDevices names up to three devices for a notification.
+func describeDevices(ids []string, all map[string]seenDevice) string {
 	lines := make([]string, len(ids))
 	for i, id := range ids {
 		d := all[id]
@@ -192,14 +208,11 @@ func devicesNotification(ids []string, all map[string]seenDevice) notification {
 		}
 		lines[i] = fmt.Sprintf("%s (%s)", what, d.IP)
 	}
-	if len(lines) == 1 {
-		return notification{title: "New device on your network", body: lines[0]}
-	}
 	body := strings.Join(lines[:min(3, len(lines))], ", ")
 	if len(lines) > 3 {
 		body += fmt.Sprintf(" and %d more", len(lines)-3)
 	}
-	return notification{title: fmt.Sprintf("%d new devices on your network", len(lines)), body: body}
+	return body
 }
 
 var defaultRoute = regexp.MustCompile(`(?m)^default\s+(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(en\d+)\b`)

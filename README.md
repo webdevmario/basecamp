@@ -122,7 +122,9 @@ live scan and notes.
   read-only and doesn't detect or remove malware.
 - **Devices** (`/#devices`): everything seen on your home network, with its maker when known and when it
   was first and last seen. Details also shows the name a device gives itself and a link to its own page, if
-  it has one. Name the ones you recognize; you get one notification when something new joins.
+  it has one. Name the ones you recognize; you get one notification when something new joins, and another
+  when a device you haven't named comes back after three hours or more. Details also shows when it was home over the
+  last seven days, and which of your devices come and go with it. basecamp keeps 30 days of that, on the Mac only.
   Every 15 minutes it sends one byte to each home address, then reads the Mac's own neighbor list, and asks the
   router and each device for a name and whether it has a web page. It
   can't see what a device does or block it. Makers come from the public IEEE list (5.4 MB, downloaded

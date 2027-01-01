@@ -23,6 +23,7 @@ type DevicesReport struct {
 	CheckedAt string   `json:"checkedAt"`
 	Devices   []Device `json:"devices"` // in address order
 	Errors    []string `json:"errors"`
+	Checks    []stay   `json:"checks"` // when the checks ran, so a gap in them isn't taken for a device that left
 }
 
 type Device struct {
@@ -48,6 +49,10 @@ type Device struct {
 	Baseline   bool   `json:"baseline"`
 
 	Addresses []DeviceAddress `json:"addresses"` // every address it uses, the first one known first
+
+	Stays []stay      `json:"stays"` // when it was home (devices_history.go)
+	With  []companion `json:"with"`  // the user's devices that come and go with it
+	Turns []companion `json:"turns"` // the ones that leave when it comes, so it may be one of them
 }
 
 // DeviceAddress is one way a device was seen (devices_same.go). Its ID is the device's own for the first.
@@ -255,7 +260,8 @@ func setSameAs(named *devicesNamed, id, to string) {
 }
 
 func devicesReport(snap devicesSnapshot, named devicesNamed) DevicesReport {
-	rep := DevicesReport{CheckedAt: snap.CheckedAt, Devices: []Device{}, Errors: snap.Errors}
+	rep := DevicesReport{CheckedAt: snap.CheckedAt, Devices: []Device{}, Errors: snap.Errors,
+		Checks: recentStays(snap.Checks, snap.CheckedAt)}
 	groups := map[string][]string{}
 	for id := range snap.Devices {
 		device := named.owner(id, snap.Devices)
@@ -263,6 +269,10 @@ func devicesReport(snap devicesSnapshot, named devicesNamed) DevicesReport {
 	}
 	for id, addresses := range groups {
 		rep.Devices = append(rep.Devices, reportDevice(id, addresses, snap, named.Devices[id]))
+	}
+	addCompanions(rep.Devices, snap.Checks)
+	for i, d := range rep.Devices {
+		rep.Devices[i].Stays = recentStays(d.Stays, snap.CheckedAt)
 	}
 	slices.SortFunc(rep.Devices, func(a, b Device) int {
 		x, _ := netip.ParseAddr(a.IP) // an unreadable address sorts first
@@ -277,10 +287,7 @@ func devicesReport(snap devicesSnapshot, named devicesNamed) DevicesReport {
 
 // reportDevice shows a device as it was seen last, at the newest address when there are two.
 func reportDevice(id string, addresses []string, snap devicesSnapshot, n namedDevice) Device {
-	when := func(s string) time.Time {
-		t, _ := time.Parse(time.RFC3339, s) // an unreadable time counts as long ago
-		return t
-	}
+	when := parseTime
 	slices.SortFunc(addresses, func(a, b string) int {
 		if a == id { // the device's own entry first
 			return -1
@@ -303,6 +310,7 @@ func reportDevice(id string, addresses []string, snap devicesSnapshot, n namedDe
 		FirstSeen: first.FirstSeen, LastSeen: s.LastSeen, Baseline: first.Baseline}
 	for _, a := range addresses {
 		e := snap.Devices[a]
+		d.Stays = joinStays(d.Stays, e.Stays)
 		d.Maker, d.Called = cmp.Or(d.Maker, e.Maker), cmp.Or(d.Called, e.Called)
 		if when(e.FirstSeen).Before(when(d.FirstSeen)) {
 			d.FirstSeen = e.FirstSeen

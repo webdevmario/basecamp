@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { Alert, Badge, ICON, ICON_SM, Modal, PageHead, Section } from "./components";
 import { timeAgo } from "./ConfigsView";
+import DeviceHistory from "./DeviceHistory";
 import { useReport } from "./useReport";
 
 // Devices page: everything seen on the home network. Data comes from the 15-minute check
@@ -119,13 +120,28 @@ const LIST_HEAD = (
   </div>
 );
 
-function DeviceRow({ d, now, onOpen }) {
+/** The user's devices in one of a device's lists of companions, by name, with how often they matched. */
+function companions(list, devices, show = (name) => name) {
+  return (list || [])
+    .map((c) => [devices.find((o) => o.id === c.id), c])
+    .filter(([o]) => o)
+    .map(([o, c]) => show(deviceName(o), c))
+    .join(", ");
+}
+
+const counted = (name, c) => `${name} (${c.times} of ${c.of} times)`;
+
+function DeviceRow({ d, devices, now, onOpen }) {
   const name = deviceName(d);
   const network = deviceNetwork(d);
+  const turns = companions(d.turns, devices);
+  const comes = companions(d.with, devices);
   const about = [
     !d.mine && d.called && `Calls itself ${d.called}`,
     !d.mine && !d.called && d.routerName && `Your router calls it ${d.routerName}`,
     !d.mine && d.private && "Hides its maker",
+    !d.mine && turns && `Takes turns with ${turns}`,
+    !d.mine && !turns && comes && `Comes and goes with ${comes}`,
   ].filter(Boolean);
   return (
     <div className="dev-grid row">
@@ -162,9 +178,10 @@ export function deviceNetwork(d) {
 }
 
 /** What basecamp knows about a device, as [label, value]. What it hides says so; the rest is left out. */
-function deviceFacts(d, now) {
+function deviceFacts(d, devices, now) {
   const maker = d.maker || (d.private && "Hidden, as on most phones, tablets and laptops");
   const mac = d.mac ? <span className="mono">{d.mac}</span> : d.extender && "Hidden by your Wi-Fi extender";
+  const turns = companions(d.turns, devices, counted);
   return [
     ["Status", d.connected ? "On now" : `Last seen ${timeAgo(d.lastSeen, now)}`],
     ["Calls itself", d.called && <span className="mono">{d.called}</span>],
@@ -174,6 +191,8 @@ function deviceFacts(d, now) {
     ["Hardware address", mac],
     [d.connected ? "Network" : "Last network", deviceNetwork(d)],
     ["First seen", day(d.firstSeen)],
+    ["Comes and goes with", companions(d.with, devices, counted)],
+    ["Takes turns with", turns && `${turns}. They could be the same device.`],
     [
       "Its own page",
       d.page && (
@@ -226,7 +245,7 @@ export function matchable(devices, d) {
   return devices.filter((o) => o.mine && o.kind === "device" && o.id !== d.id).sort(byName);
 }
 
-export function DeviceDialog({ d, devices = [], now, onClose, onSaved }) {
+export function DeviceDialog({ d, devices = [], checks, now, onClose, onSaved }) {
   const [name, setName] = useState(d.name);
   const [same, setSame] = useState("");
   const [busy, setBusy] = useState(false);
@@ -262,13 +281,14 @@ export function DeviceDialog({ d, devices = [], now, onClose, onSaved }) {
       <form className="modal-body" onSubmit={submit}>
         {failed && <Alert tone="error">{failed}</Alert>}
         <dl className="kv-grid dev-facts">
-          {deviceFacts(d, now).map(([label, value]) => (
+          {deviceFacts(d, devices, now).map(([label, value]) => (
             <Fragment key={label}>
               <dt className="weak">{label}</dt>
               <dd>{value}</dd>
             </Fragment>
           ))}
         </dl>
+        {d.kind === "device" && <DeviceHistory stays={d.stays} checks={checks} now={now} />}
         <DeviceAddresses
           d={d}
           now={now}
@@ -399,7 +419,7 @@ export default function DevicesView({ devices, now = Date.now() }) {
       <Section title={title} count={list.length} sub={sub}>
         {LIST_HEAD}
         {list.map((d) => (
-          <DeviceRow key={d.id} d={d} now={now} onOpen={() => setOpen(d)} />
+          <DeviceRow key={d.id} d={d} devices={all} now={now} onOpen={() => setOpen(d)} />
         ))}
       </Section>
     );
@@ -455,6 +475,7 @@ export default function DevicesView({ devices, now = Date.now() }) {
           key={open.id}
           d={open}
           devices={all}
+          checks={data.checks}
           now={now}
           onClose={() => setOpen(null)}
           onSaved={async (row) => {

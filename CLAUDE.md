@@ -18,12 +18,12 @@ Mac (paths, hostnames, keys, dotfile contents).
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`), `watch_explain.go` (what an item does, and which of its settings changed) and `watch_http.go` (`/api/watch`).
   Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public lists of makers), `devices_lookup.go` (the name each device gives, and whether it has a web page),
-  `devices_same.go` (joining the addresses one device uses), `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_router.go` (each device's network, read from the router's page), `devices_http.go` (`/api/devices`).
+  `devices_same.go` (joining the addresses one device uses), `devices_extender.go` (telling apart the devices behind a Wi-Fi extender), `devices_router.go` (each device's network, read from the router's page), `devices_history.go` (when each device was home, what it comes and goes with, and the alert when an unnamed one returns), `devices_http.go` (`/api/devices`).
   Phone alerts: `push.go` (web push with the standard library: signing, encryption, sending), `push_store.go` (the phones, and the alerts waiting to be sent), `push_http.go` (`/api/push`).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (PageHead, Section, Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
-  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page), `ProjectDetail.jsx` (an open row), `TidyDialog.jsx` and `projectTidy.js` (Tidy up), `ClaudeView.jsx` (Claude pages) and `claudeGroups.js` (what they list), `ChangesView.jsx` (Changes page) and `changeText.js` (its words and the word diff), `DevicesView.jsx` (Devices page),
+  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page), `ProjectDetail.jsx` (an open row), `TidyDialog.jsx` and `projectTidy.js` (Tidy up), `ClaudeView.jsx` (Claude pages) and `claudeGroups.js` (what they list), `ChangesView.jsx` (Changes page) and `changeText.js` (its words and the word diff), `DevicesView.jsx` (Devices page) and `DeviceHistory.jsx` (its week of bars),
   `PhoneAlerts.jsx` and `push.js` (Phone alerts page, `/#alerts`; `web/public/sw.js` shows the alerts on the phone),
   `BoardView.jsx` (Board page), `markdown.jsx` (the little markdown it shows; React elements, never HTML).
 - Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
@@ -221,6 +221,11 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 ## Open work (as of 2027-01-01)
 
+- **Device history** (2027-01-01, branch `claude/device-history`, waiting for Mario to see it): for a device nobody could
+  identify. Each check notes who is home (`stays` in `devices.json`, 30 days; the page shows 7). Details shows a bar per day, and
+  which of Mario's devices come and go with it, or take turns with it: that is what a device does when it moves between the
+  router and the extender and its two addresses aren't joined. Shown from two matches and two thirds of the moves. An unnamed
+  device that was gone for 3 hours alerts again when it returns. Time without checks never counts as being gone.
 - **Tidy up on the Projects page** (live 2027-01-01, PR 63): Mario asked for a button instead
   of commands to copy. It removes local branches whose every commit is on the default branch or a remote, and git's memory of
   worktrees whose folder is gone, unless one of those holds commits that are on no branch (then it needs attention). The server works out what goes, never the page, and logs each branch with its commit. Worktree
