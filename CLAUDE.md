@@ -13,8 +13,8 @@ Mac (paths, hostnames, keys, dotfile contents).
 - `cli/`: Go, no dependencies. `main.go` (commands), `scan_*.go` (one scanner per category, each
   returns a `Category`), `types.go` (JSON shape), `helpers.go` (`run`, `runLines`, file helpers),
   `serve.go` (HTTP server). Jobs: `scan_jobs.go` (plists, launchctl, logs, snapshots, status
-  rules), `jobs_cmd.go` (`basecamp jobs`, notify-once state), `jobs_http.go` (routes). Projects: `scan_projects.go` (`basecamp projects`,
-  `GET /api/projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches). Board:
+  rules), `jobs_cmd.go` (`basecamp jobs`, notify-once state), `jobs_http.go` (routes). Projects: `scan_projects.go` (`basecamp projects`; read-only git with `GIT_OPTIONAL_LOCKS=0`, never fetches),
+  `projects_tidy.go` (what Tidy up may remove) and `projects_http.go` (`/api/projects`). Board:
   `scan_board.go` (`basecamp board`, `GET /api/board`; format in its header comment and the README).
   Changes: `watch.go` (the check, run at the start of `basecamp jobs`), `watch_explain.go` (what an item does, and which of its settings changed) and `watch_http.go` (`/api/watch`).
   Devices: `devices.go` (the check, run right after it), `devices_neighbors.go` (`basecamp wake`, and reading what `arp -an` prints), `devices_makers.go` (the public lists of makers), `devices_lookup.go` (the name each device gives, and whether it has a web page),
@@ -23,7 +23,7 @@ Mac (paths, hostnames, keys, dotfile contents).
 - `web/`: React 19 + Vite. `App.jsx` (shell, sidebar, category pages), `components.jsx` (PageHead, Section, Badge,
   Alert, Modal, ScoreRing, icons, `clickable`), `health.js` (scores and observations),
   `playbook.js` (bash setup script), `notes.js` (per-item notes, saved through `/api/notes`),
-  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page, tidy-up commands), `ClaudeView.jsx` (Claude pages) and `claudeGroups.js` (what they list), `ChangesView.jsx` (Changes page) and `changeText.js` (its words and the word diff), `DevicesView.jsx` (Devices page),
+  `VersionDetail.jsx` (nvm/pyenv versions compared), `NoteModal.jsx`, `JobsView.jsx` (Jobs tab), `ProjectsView.jsx` (Projects page), `ProjectDetail.jsx` (an open row), `TidyDialog.jsx` and `projectTidy.js` (Tidy up), `ClaudeView.jsx` (Claude pages) and `claudeGroups.js` (what they list), `ChangesView.jsx` (Changes page) and `changeText.js` (its words and the word diff), `DevicesView.jsx` (Devices page),
   `PhoneAlerts.jsx` and `push.js` (Phone alerts page, `/#alerts`; `web/public/sw.js` shows the alerts on the phone),
   `BoardView.jsx` (Board page), `markdown.jsx` (the little markdown it shows; React elements, never HTML).
 - Claude: `scan_claude.go` (`basecamp claude`, `GET /api/claude`: skills, hooks, plugins, MCP servers,
@@ -219,8 +219,16 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
   <steps>`. The 2026-12-11 walkthrough covers every screen; only the Configs checkbox (26px, inside a
   48px label) is flagged, by design.
 
-## Open work (as of 2026-12-31)
+## Open work (as of 2027-01-01)
 
+- **Tidy up on the Projects page** (2027-01-01, branch `claude/basecamp-screen-cleanup-19f976`): Mario asked for a button instead
+  of commands to copy. It removes local branches whose every commit is on the default branch or a remote, and git's memory of
+  worktrees whose folder is gone. The server works out what goes, never the page, and logs each branch with its commit. Worktree
+  folders stay: a new session's branch has no commits yet, so it looks merged, and removing a folder deletes its ignored files
+  (`.env`, local data). So a repo with only those counts as All saved. An open row leads with what to do and folds branch names,
+  worktrees and commands. Notes moved from the row into it; no note had been written by then.
+- **The router's name for a device** (same branch): shown when the device gives none, also for one that already left. The router
+  guesses some of them, so it is never used to join addresses.
 - **Claude page in three steps** (live 2026-12-31, PR 62): Mario found the one long page overwhelming.
   Now `/#claude` lists the groups, `/#claude/<group>` is one group, and an item opens in the side panel. Chosen over
   tabs (never the whole setup at once), cards (long on phones) and lists that unfold in place (they push the rest down).

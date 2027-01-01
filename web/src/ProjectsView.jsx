@@ -1,33 +1,17 @@
 import React, { useState } from "react";
-import {
-  ChevronDown,
-  ChevronRight,
-  ExternalLink,
-  Info,
-  Pencil,
-  Plus,
-  RefreshCw,
-  TriangleAlert,
-} from "lucide-react";
-import {
-  Alert,
-  Badge,
-  CopyButton,
-  ICON,
-  ICON_SM,
-  PageHead,
-  SearchField,
-  Skeleton,
-  clickable,
-} from "./components";
+import { ChevronDown, ChevronRight, GitBranch, RefreshCw } from "lucide-react";
+import { Alert, Badge, ICON, ICON_SM, PageHead, SearchField, Skeleton, clickable } from "./components";
 import { matchTerms } from "./health";
 import { timeAgo } from "./ConfigsView";
 import { getNote } from "./notes";
+import ProjectDetail from "./ProjectDetail";
+import { toTidy } from "./projectTidy";
+import TidyDialog from "./TidyDialog";
 import { useReport } from "./useReport";
 
 // Projects page: the git repos in the project folders, and the work in them that exists only on
 // this Mac. Data comes from `basecamp serve` (GET /api/projects), checked live and offline:
-// basecamp never fetches, commits or deletes anything; the tidy-up commands are for a terminal.
+// basecamp never fetches or commits. Tidy up removes branches whose work is saved (cli/projects_tidy.go).
 
 export const PROJECT_STATUS = {
   attention: { label: "Needs attention", tone: "warning" },
@@ -45,44 +29,6 @@ export function projectsCount(projects) {
   return n ? { n, tone: "warning" } : null;
 }
 
-const sq = (s) => (/^[\w@%+=:,./~-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
-const base = (p) => p.split("/").pop();
-
-/**
- * Terminal commands that tidy a repo without losing anything: they only remove branches whose
- * commits are all on main or on a remote, and worktrees that are gone or clean on a merged branch.
- */
-export function cleanupCommands(p) {
-  if (!p.git) return [];
-  const g = `git -C ${sq(p.path)}`;
-  const out = [];
-  const wtBranches = new Set((p.worktrees || []).map((w) => w.branch).filter(Boolean));
-  const branches = p.branches || [];
-  const free = (b) => !b.current && !wtBranches.has(b.name);
-  const merged = branches.filter((b) => b.merged && free(b)).map((b) => b.name);
-  if (merged.length) out.push(`${g} branch -d ${merged.map(sq).join(" ")}`);
-  const gone = branches.filter((b) => b.gone && !b.merged && b.unpushed === 0 && free(b)).map((b) => b.name);
-  if (gone.length)
-    out.push(
-      `${g} branch -D ${gone.map(sq).join(" ")}   # deleted on the remote; every commit is on a remote`,
-    );
-  const isMerged = (name) => branches.some((b) => b.name === name && b.merged);
-  for (const w of p.worktrees || []) {
-    if (!w.missing && w.changeCount === 0 && !w.locked && isMerged(w.branch)) {
-      out.push(`${g} worktree remove ${sq(w.path)} && ${g} branch -d ${sq(w.branch)}`);
-    }
-  }
-  const missing = (p.worktrees || []).filter((w) => w.missing && !w.locked);
-  if (missing.length) {
-    const mergedGone = missing.map((w) => w.branch).filter((b) => b && isMerged(b));
-    out.push(
-      `${g} worktree prune${mergedGone.length ? ` && ${g} branch -d ${mergedGone.map(sq).join(" ")}` : ""}`,
-    );
-  }
-  if (p.behind > 0 && p.changeCount === 0 && p.branch === p.defaultBranch) out.push(`${g} pull --ff-only`);
-  return out;
-}
-
 /** One line for the row: the first issue, else the last commit. */
 export function summaryLine(p) {
   if (p.issues?.length)
@@ -96,7 +42,7 @@ function StatusBadge({ status }) {
   return <Badge tone={s.tone}>{s.label}</Badge>;
 }
 
-function ProjectRow({ p, open, onToggle, note, onOpenNote }) {
+function ProjectRow({ p, open, onToggle, note, onOpenNote, onTidy }) {
   const Chev = open ? ChevronDown : ChevronRight;
   const sub = p.git
     ? [p.detached ? "detached HEAD" : p.branch, p.remote || "no remote"].filter(Boolean).join(" · ")
@@ -132,256 +78,11 @@ function ProjectRow({ p, open, onToggle, note, onOpenNote }) {
         >
           {p.lastCommit ? timeAgo(p.lastCommit) : ""}
         </div>
-        <span className="a-note">
-          <button
-            className={`icon-btn interactive${note ? " has-note" : ""}`}
-            aria-label={note ? `View your note on ${p.name}` : `Add a note to ${p.name}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenNote(p);
-            }}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
-            {note ? <Pencil {...ICON} /> : <Plus {...ICON} />}
-          </button>
-        </span>
         <span className="a-chev">
           <Chev {...ICON_SM} />
         </span>
       </div>
-      {open && <ProjectDetail p={p} note={note} />}
-    </div>
-  );
-}
-
-function branchState(b, p) {
-  const out = [];
-  if (b.current)
-    out.push(
-      <Badge key="cur" tone="neutral" icon={null}>
-        checked out
-      </Badge>,
-    );
-  if (b.unpushed > 0)
-    out.push(
-      <Badge key="un" tone="warning">
-        {b.unpushed} not pushed
-      </Badge>,
-    );
-  if (b.merged)
-    out.push(
-      <Badge key="m" tone="information">
-        merged
-      </Badge>,
-    );
-  else if (b.gone)
-    out.push(
-      <Badge key="g" tone="information">
-        deleted on remote
-      </Badge>,
-    );
-  if (b.behind > 0)
-    out.push(
-      <Badge key="b" tone="neutral" icon={null}>
-        {b.behind} behind
-      </Badge>,
-    );
-  if (b.worktree)
-    out.push(
-      <span key="w" className="weak tiny" style={{ overflowWrap: "anywhere" }} title={b.worktree}>
-        in worktree <span className="mono">{base(b.worktree)}</span>
-      </span>,
-    );
-  if (!out.length && b.name === p.defaultBranch && b.upstream)
-    out.push(
-      <span key="ok" className="weak tiny">
-        on {b.upstream}
-      </span>,
-    );
-  if (!out.length && !b.upstream && p.remote)
-    out.push(
-      <span key="nu" className="weak tiny">
-        no upstream, commits are on a remote
-      </span>,
-    );
-  return out;
-}
-
-function ProjectDetail({ p, note }) {
-  const cmds = cleanupCommands(p);
-  const gh = /^[\w.-]+\/[\w.-]+$/.test(p.remote || "") ? `https://github.com/${p.remote}` : null;
-  return (
-    <div
-      className="fade-in proj-indent"
-      style={{
-        paddingTop: "0.25rem",
-        paddingRight: "1.5rem",
-        paddingBottom: "1.5rem",
-        display: "flex",
-        flexDirection: "column",
-        gap: "1.25rem",
-        minWidth: 0,
-      }}
-    >
-      {note && (
-        <p className="weak" style={{ whiteSpace: "pre-wrap" }}>
-          <span className="eyebrow" style={{ marginRight: "0.5rem" }}>
-            Your note
-          </span>
-          {note}
-        </p>
-      )}
-
-      {p.issues?.length > 0 && (
-        <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-          {p.issues.map((is, i) => {
-            const Icon = is.level === "warning" ? TriangleAlert : Info;
-            return (
-              <li
-                key={i}
-                style={{
-                  display: "flex",
-                  gap: "0.75rem",
-                  color: is.level === "warning" ? "var(--text-warning)" : "var(--text-weak)",
-                }}
-              >
-                <Icon {...ICON_SM} style={{ marginTop: "0.25rem", flexShrink: 0 }} />
-                <span style={{ overflowWrap: "anywhere" }}>{is.text}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      <div className="kv-grid">
-        <span className="weak">Folder</span>
-        <span className="mono weak" style={{ overflowWrap: "anywhere" }}>
-          {p.path}
-        </span>
-        {p.git && (
-          <>
-            <span className="weak">Remote</span>
-            <span className="mono weak" style={{ overflowWrap: "anywhere" }}>
-              {gh ? (
-                <a className="tap-link" href={gh} target="_blank" rel="noreferrer">
-                  {p.remote}
-                  <ExternalLink {...ICON_SM} style={{ marginLeft: "0.25rem", verticalAlign: "-0.125rem" }} />
-                </a>
-              ) : (
-                p.remote || "none"
-              )}
-            </span>
-            <span className="weak">Last commit</span>
-            <span className="weak">
-              {p.lastCommit ? `${timeAgo(p.lastCommit)}: ${p.lastSubject}` : "none"}
-            </span>
-            <span className="weak">Last fetch</span>
-            <span className="weak">
-              {p.lastFetch ? timeAgo(p.lastFetch) : "never"}
-              {p.remote ? " (basecamp doesn’t fetch, so “behind” and “merged” are as of then)" : ""}
-            </span>
-          </>
-        )}
-      </div>
-
-      {p.changeCount > 0 && (
-        <div>
-          <h3 className="eyebrow" style={{ marginBottom: "0.5rem" }}>
-            Not committed ({p.changeCount})
-          </h3>
-          <pre
-            className="code"
-            style={{ maxHeight: "16rem", whiteSpace: "pre-wrap", wordBreak: "break-all" }}
-          >
-            {p.changes.join("\n")}
-            {p.changeCount > p.changes.length ? `\n… and ${p.changeCount - p.changes.length} more` : ""}
-          </pre>
-        </div>
-      )}
-
-      {p.branches?.length > 0 && (
-        <div>
-          <h3 className="eyebrow" style={{ marginBottom: "0.25rem" }}>
-            Branches ({p.branches.length})
-          </h3>
-          <div className="tiny">
-            {p.branches.map((b) => (
-              <div key={b.name} className="branch-grid">
-                <span className="b-name mono" style={{ overflowWrap: "anywhere" }}>
-                  {b.name}
-                </span>
-                <span className="b-state">{branchState(b, p)}</span>
-                <span className="b-last weak" style={{ whiteSpace: "nowrap", textAlign: "right" }}>
-                  {b.lastCommit ? timeAgo(b.lastCommit) : ""}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {p.worktrees?.length > 0 && (
-        <div>
-          <h3 className="eyebrow" style={{ marginBottom: "0.25rem" }}>
-            Worktrees ({p.worktrees.length})
-          </h3>
-          <div className="tiny">
-            {p.worktrees.map((w) => (
-              <div key={w.path} className="branch-grid">
-                <span className="b-name mono weak" style={{ overflowWrap: "anywhere" }}>
-                  {w.path}
-                </span>
-                <span className="b-state">
-                  {w.branch && (
-                    <span className="mono" style={{ overflowWrap: "anywhere" }}>
-                      {w.branch}
-                    </span>
-                  )}
-                  {w.missing ? (
-                    <Badge tone="information">folder gone</Badge>
-                  ) : w.changeCount > 0 ? (
-                    <Badge tone="warning">{w.changeCount} not committed</Badge>
-                  ) : (
-                    <Badge tone="success">clean</Badge>
-                  )}
-                  {w.locked && (
-                    <Badge tone="neutral" icon={null}>
-                      locked
-                    </Badge>
-                  )}
-                </span>
-                <span className="b-last" />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {cmds.length > 0 && (
-        <div>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: "1rem",
-              flexWrap: "wrap",
-              marginBottom: "0.5rem",
-            }}
-          >
-            <div>
-              <h3 className="eyebrow">Tidy up in a terminal</h3>
-              <p className="weak tiny">
-                These keep every commit: they only remove what is merged, on a remote, or already gone.
-              </p>
-            </div>
-            <CopyButton text={cmds.join("\n")} label="Copy commands" minWidth="12rem" />
-          </div>
-          <pre className="code" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-            {cmds.join("\n")}
-          </pre>
-        </div>
-      )}
+      {open && <ProjectDetail p={p} note={note} onOpenNote={onOpenNote} onTidy={onTidy} />}
     </div>
   );
 }
@@ -391,6 +92,7 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
   const [open, setOpen] = useState({});
   const [query, setQuery] = useState("");
   const [hideClean, setHideClean] = useState(true);
+  const [tidying, setTidying] = useState(null); // what the open dialog is about, as it was when it opened
 
   if (!data) {
     const first = !error; // a retry after a failure keeps the message on screen
@@ -421,6 +123,7 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
   const list = data.projects || [];
   const attention = list.filter((p) => p.status === "attention").length;
   const tidy = list.filter((p) => p.status === "tidy").length;
+  const messy = toTidy(list);
   const shown = list.filter(
     (p) =>
       (!hideClean || p.status !== "clean") &&
@@ -453,10 +156,18 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
           </>
         }
         actions={
-          <button className="btn interactive" onClick={reload} aria-busy={loading}>
-            <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
-            Check again
-          </button>
+          <>
+            {messy.length > 0 && (
+              <button className="btn interactive" onClick={() => setTidying({ repos: messy })}>
+                <GitBranch {...ICON} />
+                Tidy up all
+              </button>
+            )}
+            <button className="btn interactive" onClick={reload} aria-busy={loading}>
+              <RefreshCw {...ICON} className={loading ? "spin" : undefined} />
+              Check again
+            </button>
+          </>
         }
       />
 
@@ -513,7 +224,6 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
               <span className="a-name">Repo</span>
               <span className="a-info">What to do</span>
               <span className="a-last">Last commit</span>
-              <span className="a-note" />
               <span className="a-chev" />
             </div>
             {shown.length === 0 && (
@@ -531,11 +241,13 @@ export default function ProjectsView({ projects, notes, onOpenNote }) {
                 onToggle={() => setOpen((o) => ({ ...o, [p.path]: !o[p.path] }))}
                 note={getNote(notes, "projects", p.name)}
                 onOpenNote={() => onOpenNote({ name: p.name, detail: p.path, systemNote: summaryLine(p) })}
+                onTidy={() => setTidying({ repos: toTidy([p]), one: true })}
               />
             ))}
           </section>
         </>
       )}
+      {tidying && <TidyDialog {...tidying} onClose={() => setTidying(null)} onDone={reload} />}
     </div>
   );
 }

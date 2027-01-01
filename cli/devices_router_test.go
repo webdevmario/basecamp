@@ -13,7 +13,7 @@ const routerPage = `<table>
 00:00:5E:00:00:20
 </td></tr>
 <tr><th scope="row">Name</th><td class="col2">
-Name: not a network
+Example-TV
 </td></tr>
 <tr><th scope="row">Connection Type</th>
 <td class="col2"><pre class="column">Wi-Fi <img src="/5.png" alt="Wi-Fi 5 bars" />&nbsp; <br />5 GHz Radio-2<br />Type: Home<br />Name: Tom &amp; Jo
@@ -22,12 +22,17 @@ Name: not a network
 <tr><th scope="row">MAC Address</th><td class="col2">
 00:00:5e:00:00:30
 </td></tr>
+<tr><th scope="row">IPv4 Address / Name</th><td class="col2">
+10.0.0.30
+ / Tom &amp; Jo&#39;s phone
+</td></tr>
 <tr><th scope="row">Connection Type</th>
 <td class="col2"><pre class="column">Wi-Fi<br />2.4 GHz<br />Type: Home<br />Name: Example
 </pre></td></tr>
 <tr><th scope="row">MAC Address</th><td class="col2">
 00:00:5e:00:00:02
 </td></tr>
+<tr><th scope="row">IPv4 Address / Name</th><td class="col2">10.0.0.2 / unknown00005e000002</td></tr>
 <tr><th scope="row">Connection Type</th>
 <td class="col2"><pre class="column">Ethernet LAN-1
 </pre></td></tr>
@@ -40,8 +45,8 @@ Name: not a network
 func TestRouterLinks(t *testing.T) {
 	got := parseRouterLinks(routerPage)
 	want := map[string]deviceLink{
-		"00:00:5e:00:00:20": {Network: "Tom & Jo", Band: "5 GHz"},
-		"00:00:5e:00:00:30": {Network: "Example", Band: "2.4 GHz"},
+		"00:00:5e:00:00:20": {Network: "Tom & Jo", Band: "5 GHz", Name: "Example-TV"},
+		"00:00:5e:00:00:30": {Network: "Example", Band: "2.4 GHz", Name: "Tom & Jo's phone"},
 		"00:00:5e:00:00:02": {Wired: true},
 	}
 	if len(got) != len(want) {
@@ -97,5 +102,18 @@ func TestDeviceLinks(t *testing.T) {
 	f.check()
 	if d := f.device(idTV); d.Wired {
 		t.Errorf("the router doesn't list it, got %+v", d)
+	}
+}
+
+func TestRouterNameForDeviceThatLeft(t *testing.T) {
+	f := newFakeNetwork(t)
+	links := map[string]deviceLink{idTV: {Network: "Example", Band: "5 GHz"}}
+	f.env.Links = func(netip.Addr) (map[string]deviceLink, error) { return links, nil }
+	f.check()
+	f.list = []neighbor{router, mac}
+	links = map[string]deviceLink{idTV: {Network: "Another", Name: "Example-TV"}}
+	f.check()
+	if d := f.device(idTV); d.Connected || d.RouterName != "Example-TV" || d.Called != "" || d.Network != "Example" {
+		t.Errorf("only the name is new for a device that left, got %+v", d)
 	}
 }

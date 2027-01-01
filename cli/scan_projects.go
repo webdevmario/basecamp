@@ -4,7 +4,7 @@ package main
 // this Mac (uncommitted changes, commits on no remote, repos with no remote at all) or is left
 // over (merged branches, worktrees whose folder is gone, stashes).
 //
-// Read-only and offline: it never fetches, so "behind" and "merged" are as of the repo's last
+// This check is read-only and offline (projects_tidy.go removes leftovers): it never fetches, so "behind" and "merged" are as of the repo's last
 // fetch. Every git command runs with GIT_OPTIONAL_LOCKS=0, so a check never takes the index
 // lock from a git command (or a Claude session) working in the same repo.
 //
@@ -27,6 +27,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -90,6 +91,8 @@ type ProjectBranch struct {
 	Merged     bool   `json:"merged,omitempty"`
 	Worktree   string `json:"worktree,omitempty"` // checked out in this worktree
 	LastCommit string `json:"lastCommit,omitempty"`
+	Commit     string `json:"commit,omitempty"`   // where it points
+	Leftover   bool   `json:"leftover,omitempty"` // can go without losing a commit (projects_tidy.go)
 }
 
 type ProjectWorktree struct {
@@ -178,6 +181,8 @@ func buildProjectsReport(dataDir string) ProjectsReport {
 		}
 	}
 
+	dirs = slices.DeleteFunc(dirs, func(d string) bool { return worktreeOfAnother(d, seen) })
+
 	rep.Projects = make([]Project, len(dirs))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
@@ -216,6 +221,28 @@ func describeReadErr(err error) string {
 func isGitDir(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, ".git"))
 	return err == nil
+}
+
+// worktreeOfAnother says whether dir is a worktree of another repo in the list. That repo shows it
+// already, with the same branches.
+func worktreeOfAnother(dir string, listed map[string]bool) bool {
+	if info, err := os.Lstat(filepath.Join(dir, ".git")); err != nil || info.IsDir() {
+		return false
+	}
+	common, err := pgit(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return false // listed, so its own check says what is wrong
+	}
+	main, err := os.Stat(filepath.Dir(common))
+	if err != nil {
+		return false
+	}
+	for other := range listed {
+		if info, err := os.Stat(other); err == nil && other != dir && os.SameFile(main, info) {
+			return true
+		}
+	}
+	return false
 }
 
 const gitTimeout = 10 * time.Second
@@ -319,8 +346,8 @@ func inspectProject(dir string, localOnly bool) Project {
 	p.Issues = projectIssues(p, len(remotes) > 0, localOnly)
 	p.Status = "clean"
 	for _, is := range p.Issues {
-		if is.Kind == "localonly" {
-			continue // a fact, nothing to do
+		if is.Kind == "localonly" || is.Kind == "worktree-merged" {
+			continue // a fact: a worktree may still be in use, so it isn't something to tidy here
 		}
 		if is.Level == "warning" {
 			p.Status = "attention"
@@ -452,7 +479,7 @@ func parseWorktrees(out string) []ProjectWorktree {
 }
 
 func listBranches(dir, defName, defRef string, hasRemote bool, wts []ProjectWorktree) []ProjectBranch {
-	out, err := pgit(dir, "for-each-ref", "--format=%(refname:short)%00%(upstream:short)%00%(upstream:track)%00%(committerdate:iso-strict)%00%(HEAD)", "refs/heads")
+	out, err := pgit(dir, "for-each-ref", "--format=%(refname:short)%00%(upstream:short)%00%(upstream:track)%00%(committerdate:iso-strict)%00%(HEAD)%00%(objectname:short)", "refs/heads")
 	if err != nil || out == "" {
 		return nil
 	}
@@ -464,25 +491,29 @@ func listBranches(dir, defName, defRef string, hasRemote bool, wts []ProjectWork
 	}
 	inWorktree := map[string]string{}
 	for _, wt := range wts {
-		if wt.Branch != "" {
+		if wt.Branch != "" && (!wt.Missing || wt.Locked) { // nobody is using a folder that is gone
 			inWorktree[wt.Branch] = wt.Path
 		}
 	}
 	var branches []ProjectBranch
 	for _, l := range strings.Split(out, "\n") {
 		f := strings.Split(l, "\x00")
-		if len(f) < 5 {
+		if len(f) < 6 {
 			continue
 		}
-		b := ProjectBranch{Name: f[0], Upstream: f[1], LastCommit: f[3], Current: f[4] == "*", Worktree: inWorktree[f[0]]}
+		b := ProjectBranch{Name: f[0], Upstream: f[1], LastCommit: f[3], Current: f[4] == "*", Commit: f[5], Worktree: inWorktree[f[0]]}
 		b.Gone = strings.Contains(f[2], "gone")
 		b.Ahead, b.Behind = parseTrack(f[2])
 		b.Merged = merged[b.Name] && b.Name != defName
+		pushed := true // without a remote, merged says enough
 		if hasRemote {
-			if n, err := pgit(dir, "rev-list", "--count", "refs/heads/"+b.Name, "--not", "--remotes"); err == nil {
-				b.Unpushed, _ = strconv.Atoi(strings.TrimSpace(n))
+			n, err := pgit(dir, "rev-list", "--count", "refs/heads/"+b.Name, "--not", "--remotes")
+			if err == nil {
+				b.Unpushed, err = strconv.Atoi(strings.TrimSpace(n))
 			}
+			pushed = err == nil
 		}
+		b.Leftover = leftover(b, defName, pushed)
 		branches = append(branches, b)
 	}
 	// Default branch first, then the current one, then newest first.
@@ -544,22 +575,19 @@ func projectIssues(p Project, hasRemote, localOnly bool) []ProjectIssue {
 	if p.Detached {
 		add("information", "detached", "Not on a branch (detached HEAD)")
 	}
-	var mergedNames, goneNames []string
+	merges, gones := 0, 0
 	for _, b := range p.Branches {
-		if b.Current || b.Worktree != "" {
-			continue
-		}
-		if b.Merged {
-			mergedNames = append(mergedNames, b.Name)
-		} else if b.Gone && b.Unpushed == 0 {
-			goneNames = append(goneNames, b.Name)
+		if b.Leftover && b.Merged {
+			merges++
+		} else if b.Leftover {
+			gones++
 		}
 	}
-	if len(mergedNames) > 0 {
-		add("information", "merged", "%s already merged: %s", plural(len(mergedNames), "branch"), strings.Join(mergedNames, ", "))
+	if merges > 0 {
+		add("information", "merged", "%s already merged", plural(merges, "branch"))
 	}
-	if len(goneNames) > 0 {
-		add("information", "gone", "%s deleted on the remote: %s", plural(len(goneNames), "branch"), strings.Join(goneNames, ", "))
+	if gones > 0 {
+		add("information", "gone", "%s deleted on the remote", plural(gones, "branch"))
 	}
 	var wtMerged []string
 	merged := map[string]bool{}
@@ -572,10 +600,10 @@ func projectIssues(p Project, hasRemote, localOnly bool) []ProjectIssue {
 		}
 	}
 	if len(wtMerged) > 0 {
-		add("information", "worktree-merged", "%s on merged branches: %s", plural(len(wtMerged), "worktree"), strings.Join(wtMerged, ", "))
+		add("information", "worktree-merged", "%s on merged branches", plural(len(wtMerged), "worktree"))
 	}
 	if len(wtMissing) > 0 {
-		add("information", "worktree-missing", "%s whose folder is gone: run git worktree prune", plural(len(wtMissing), "worktree"))
+		add("information", "worktree-missing", "%s whose folder is gone", plural(len(wtMissing), "worktree"))
 	}
 	if p.Stashes > 0 {
 		add("information", "stash", "%s", plural(p.Stashes, "stash"))

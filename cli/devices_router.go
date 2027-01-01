@@ -26,6 +26,7 @@ type deviceLink struct {
 	Wired   bool   `json:"wired,omitempty"`
 	Network string `json:"network,omitempty"` // the Wi-Fi network's name
 	Band    string `json:"band,omitempty"`    // such as "5 GHz"
+	Name    string `json:"name,omitempty"`    // what the router calls the device. Often a guess, so never used to match devices
 }
 
 // readRouterLinks asks the router how each device is connected, by hardware address.
@@ -74,21 +75,31 @@ var (
 // whose connection can't be made out is left out.
 func parseRouterLinks(page string) map[string]deviceLink {
 	links := map[string]deviceLink{}
-	mac := ""
+	mac, name := "", ""
 	for _, row := range routerRow.FindAllStringSubmatch(page, -1) {
 		switch strings.TrimSpace(row[1]) {
 		case "MAC Address":
-			mac = ""
+			mac, name = "", ""
 			if hw, err := net.ParseMAC(strings.TrimSpace(row[2])); err == nil {
 				mac = hw.String()
 			}
+		case "Name":
+			name = routerName(row[2])
+		case "IPv4 Address / Name":
+			_, after, _ := strings.Cut(row[2], "/")
+			name = routerName(after)
 		case "Connection Type":
 			if link := parseRouterLink(row[2]); mac != "" && link != (deviceLink{}) {
+				link.Name = name
 				links[mac] = link
 			}
 		}
 	}
 	return links
+}
+
+func routerName(cell string) string {
+	return cleanCalled(strings.TrimSpace(html.UnescapeString(routerTag.ReplaceAllString(cell, ""))))
 }
 
 func parseRouterLink(cell string) deviceLink {
@@ -114,7 +125,7 @@ func parseRouterLink(cell string) deviceLink {
 }
 
 // addLinks notes how the devices that are here now are connected. When the router doesn't answer, what
-// it said last stays.
+// it said last stays. It remembers a device that left, so one without a name can still get it.
 func addLinks(env devicesEnv, home homeNetwork, snap *devicesSnapshot) {
 	links, err := env.Links(home.Router)
 	if err != nil {
@@ -122,6 +133,10 @@ func addLinks(env devicesEnv, home homeNetwork, snap *devicesSnapshot) {
 	}
 	for id, d := range snap.Devices {
 		if d.LastSeen != snap.CheckedAt {
+			if name := links[d.MAC].Name; name != "" && d.Extender == "" && !d.Router {
+				d.Link.Name = name
+				snap.Devices[id] = d
+			}
 			continue
 		}
 		if d.Extender != "" || d.Router {

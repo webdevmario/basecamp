@@ -202,3 +202,12 @@ test("a device with several addresses lists them, and all but the first can be s
   expect(out).toContain("Wi-Fi extender");
   expect(dialog(device("a", { mine: true, addresses: [first] }))).not.toContain("Separate");
 });
+
+test("a device that gives no name shows the router's name for it, and its own name wins", () => {
+  const unnamed = device("a", { routerName: "Example-Bike" });
+  expect(html(report([unnamed]))).toContain("Your router calls it Example-Bike");
+  expect(dialog(unnamed)).toContain("Example-Bike");
+  const named = html(report([device("a", { routerName: "Example-Bike", called: "Bike" })]));
+  expect(named).toContain("Calls itself Bike");
+  expect(named).not.toContain("Example-Bike");
+});

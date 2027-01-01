@@ -23,7 +23,7 @@ import (
 //	GET  /api/watch, POST /api/watch/*  what changed on this Mac (watch_http.go)
 //	GET/PATCH /api/devices, POST /api/devices/check  what is on the home network (devices_http.go)
 //	GET  /api/push, POST/DELETE /api/push/*  phone alerts (push_http.go)
-//	GET  /api/projects the git repos in the project folders (scan_projects.go)
+//	GET  /api/projects, POST /api/projects/tidy  the git repos in the project folders (projects_http.go)
 //	GET  /api/board    projects by whose move is next, from the user's notes (scan_board.go)
 //	GET  /*            the dashboard (webDir)
 func runServe(addr, webDir, dataDir string) {
@@ -82,15 +82,7 @@ func runServe(addr, webDir, dataDir string) {
 	registerPushRoutes(mux, dataDir, newPushClient())
 	registerClaudeRoutes(mux, dataDir)
 	registerBoardRoutes(mux, dataDir)
-
-	// Checked live on every request (about a second for 30 repos); one check at a time.
-	var projectsMu sync.Mutex
-	mux.HandleFunc("GET /api/projects", func(w http.ResponseWriter, r *http.Request) {
-		projectsMu.Lock()
-		rep := buildProjectsReport(dataDir)
-		projectsMu.Unlock()
-		dotWriteJSON(w, http.StatusOK, rep)
-	})
+	registerProjectsRoutes(mux, dataDir)
 
 	if webDir != "" {
 		webDir = expandHome(webDir)
