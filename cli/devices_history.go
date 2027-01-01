@@ -93,17 +93,34 @@ func lastSeenBy(snap devicesSnapshot, named devicesNamed) map[string]string {
 	return last
 }
 
+// checkedTime is how much of the time between two moments the checks covered.
+func checkedTime(checks []stay, from, to time.Time) time.Duration {
+	var sum time.Duration
+	for _, c := range checks {
+		start, end := parseTime(c.From), parseTime(c.To)
+		if start.Before(from) {
+			start = from
+		}
+		if end.After(to) {
+			end = to
+		}
+		sum += max(0, end.Sub(start))
+	}
+	return sum
+}
+
 // markReturns notes the unnamed devices that came back. before is when each was last seen until now, and
 // checked is the check before this one: time without checks doesn't count as being gone.
 func markReturns(snap *devicesSnapshot, named devicesNamed, before map[string]string, checked string) {
 	now := lastSeenBy(*snap, named)
 	for id, d := range snap.Devices {
 		n := named.Devices[id]
+		_, chosen := named.SameAs[id] // the user has seen it, so it was never announced as new
 		switch {
 		case named.owner(id, snap.Devices) != id, !canJoin(id, d), n.Mine, n.Name != "", now[id] != snap.CheckedAt:
 			d.Back = ""
-		case !d.Baseline && !d.Notified: // it is announced as new
-		case before[id] != "" && parseTime(checked).Sub(parseTime(before[id])) >= goneLong:
+		case !d.Baseline && !d.Notified && !chosen: // it is announced as new
+		case before[id] != "" && checkedTime(snap.Checks, parseTime(before[id]), parseTime(checked)) >= goneLong:
 			d.Back = before[id]
 		}
 		snap.Devices[id] = d

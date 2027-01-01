@@ -385,7 +385,7 @@ function CheckProblems({ devices: { data, error }, checkFailed, now }) {
 export default function DevicesView({ devices, now = Date.now() }) {
   const { data, error, reload } = devices;
   const [sort, setSort] = useSort();
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(null); // the device, and when the checks ran, from the same report
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(null);
 
@@ -419,7 +419,13 @@ export default function DevicesView({ devices, now = Date.now() }) {
       <Section title={title} count={list.length} sub={sub}>
         {LIST_HEAD}
         {list.map((d) => (
-          <DeviceRow key={d.id} d={d} devices={all} now={now} onOpen={() => setOpen(d)} />
+          <DeviceRow
+            key={d.id}
+            d={d}
+            devices={all}
+            now={now}
+            onOpen={() => setOpen({ d, checks: data.checks })}
+          />
         ))}
       </Section>
     );
@@ -472,10 +478,10 @@ export default function DevicesView({ devices, now = Date.now() }) {
       </div>
       {open && (
         <DeviceDialog
-          key={open.id}
-          d={open}
+          key={open.d.id}
+          d={open.d}
           devices={all}
-          checks={data.checks}
+          checks={open.checks}
           now={now}
           onClose={() => setOpen(null)}
           onSaved={async (row) => {

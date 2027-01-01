@@ -69,6 +69,32 @@ func TestTimeWithoutChecksIsNotBeingGone(t *testing.T) {
 	}
 }
 
+func TestMissedCheckAfterAnOutageIsNotAReturn(t *testing.T) {
+	f := newFakeNetwork(t)
+	f.checks(1)
+	f.checks(3, stranger)
+	f.env.Now = f.env.Now.Add(12 * time.Hour)
+	f.checks(1)
+	if sent := f.checks(1, stranger); len(sent) != 0 {
+		t.Errorf("it was missing for one check: %q", sent)
+	}
+}
+
+func TestSeparatedDeviceThatComesBack(t *testing.T) {
+	f := newFakeNetwork(t)
+	f.details = map[string]deviceDetails{"10.0.0.30": {Called: "Example-Tablet"}, "10.0.0.40": {Called: "Example-Tablet"}}
+	f.checks(2, phone)
+	f.edit(`{"id":"`+idPhone+`","name":"Tablet","mine":true}`, 200)
+	if sent := f.checks(2, stranger); len(sent) != 0 {
+		t.Fatalf("it joins the tablet by name: %q", sent)
+	}
+	f.edit(`{"id":"`+idStranger+`","sameAs":""}`, 200)
+	f.checks(13)
+	if sent := f.checks(1, stranger); len(sent) != 1 || !strings.HasPrefix(sent[0], "Unnamed device is back") {
+		t.Errorf("back: %q", sent)
+	}
+}
+
 func companionIDs(list []companion) []string {
 	ids := []string{}
 	for _, c := range list {
