@@ -52,6 +52,9 @@ func registerProjectsRoutes(mux *http.ServeMux, dataDir string) {
 		for _, b := range res.Removed {
 			log.Printf("tidy: %s: removed branch %s (was %s)", b.Project, b.Branch, b.Was)
 		}
+		if res.Worktrees > 0 {
+			log.Printf("tidy: forgot %s whose folder was gone", plural(res.Worktrees, "worktree"))
+		}
 		for _, f := range res.Failed {
 			log.Printf("tidy: %s: %s: %s", f.Project, f.What, f.Why)
 		}

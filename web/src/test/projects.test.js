@@ -26,7 +26,7 @@ describe("toTidy", () => {
       { name: "in-use", merged: true, worktree: "/tmp/in-use" },
     ];
     const worktrees = [
-      { path: "/tmp/gone", missing: true },
+      { path: "/tmp/gone", missing: true, forget: true },
       { path: "/tmp/usb", missing: true, locked: true },
     ];
     expect(toTidy([repo(), repo({ name: "b", branches, worktrees })])).toEqual([

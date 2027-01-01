@@ -62,12 +62,12 @@ export default function TidyDialog({ repos, one, onClose, onDone }) {
   );
 }
 
-export function TidyDone({ done: { removed, failed } }) {
+export function TidyDone({ done: { removed, worktrees, failed } }) {
   return (
     <div role="status" style={{ marginBottom: "1.5rem" }}>
       <Alert tone={failed.length ? "warning" : "success"}>
-        {removed.length
-          ? `Removed ${tidyWords(removed.length, 0)}.`
+        {removed.length || worktrees
+          ? `Removed ${tidyWords(removed.length, worktrees)}.`
           : failed.length
             ? "Nothing was removed."
             : "All tidy."}

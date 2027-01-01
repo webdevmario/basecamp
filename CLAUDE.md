@@ -223,7 +223,7 @@ Design: `~/Documents/claude/projects/design-md/core.md` + `styles/practical.md`,
 
 - **Tidy up on the Projects page** (2027-01-01, branch `claude/basecamp-screen-cleanup-19f976`): Mario asked for a button instead
   of commands to copy. It removes local branches whose every commit is on the default branch or a remote, and git's memory of
-  worktrees whose folder is gone. The server works out what goes, never the page, and logs each branch with its commit. Worktree
+  worktrees whose folder is gone, unless one of those holds commits that are on no branch (then it needs attention). The server works out what goes, never the page, and logs each branch with its commit. Worktree
   folders stay: a new session's branch has no commits yet, so it looks merged, and removing a folder deletes its ignored files
   (`.env`, local data). So a repo with only those counts as All saved. An open row leads with what to do and folds branch names,
   worktrees and commands. Notes moved from the row into it; no note had been written by then.

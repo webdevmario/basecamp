@@ -173,15 +173,76 @@ func TestTidyRequests(t *testing.T) {
 }
 
 func TestLeftover(t *testing.T) {
-	done := ProjectBranch{Name: "done", Merged: true}
-	if !leftover(done, "main", true) {
-		t.Error("merged and pushed")
+	merged, gone := ProjectBranch{Name: "b", Merged: true}, ProjectBranch{Name: "b", Gone: true}
+	for _, c := range []struct {
+		why    string
+		b      ProjectBranch
+		def    string
+		remote remoteCheck
+		want   bool
+	}{
+		{"merged and pushed", merged, "main", remoteChecked, true},
+		{"merged, and there is no remote", merged, "main", remoteNone, true},
+		{"git couldn't say what is pushed", merged, "main", remoteUnknown, false},
+		{"the default branch", merged, "b", remoteChecked, false},
+		{"gone and pushed", gone, "main", remoteChecked, true},
+		{"gone says nothing without a remote", gone, "main", remoteNone, false},
+		{"gone, and git couldn't say", gone, "main", remoteUnknown, false},
+	} {
+		if got := leftover(c.b, c.def, c.remote); got != c.want {
+			t.Errorf("%s: got %v", c.why, got)
+		}
 	}
-	if leftover(done, "main", false) {
-		t.Error("git couldn't say what is pushed")
+}
+
+// A branch can track another local branch. Removing that one makes this one look deleted on a remote.
+func TestTidyKeepsWorkWithoutARemote(t *testing.T) {
+	r := newTidyRepo(t)
+	r.git(r.app, "remote", "remove", "origin")
+	r.git(r.app, "branch", "base")
+	r.git(r.app, "checkout", "-q", "-b", "work", "--track", "base")
+	r.commit(r.app, "work")
+	r.git(r.app, "checkout", "-q", "main")
+	for range 2 {
+		r.tidy(`{}`, true)
 	}
-	if leftover(done, "done", true) {
-		t.Error("the default branch")
+	if want := []string{"main", "work"}; !slices.Equal(r.branches(), want) {
+		t.Errorf("left %v, want %v", r.branches(), want)
+	}
+}
+
+func TestTidyCountsForgottenWorktrees(t *testing.T) {
+	r := newTidyRepo(t)
+	dir := filepath.Join(r.tmp, "gone")
+	r.git(r.app, "worktree", "add", "-q", "--detach", dir)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, res := r.tidy(`{}`, true); res.Worktrees != 1 || len(res.Removed) != 0 {
+		t.Errorf("got %+v", res)
+	}
+}
+
+func TestTidyKeepsCommitsOfAMissingWorktree(t *testing.T) {
+	r := newTidyRepo(t)
+	dir, other := filepath.Join(r.tmp, "gone"), filepath.Join(r.tmp, "other")
+	r.git(r.app, "worktree", "add", "-q", "--detach", dir)
+	r.git(r.app, "worktree", "add", "-q", "-b", "finished", other)
+	r.commit(dir, "only-here")
+	for _, d := range []string{dir, other} {
+		if err := os.RemoveAll(d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, res := r.tidy(`{}`, true)
+	if res.Worktrees != 0 || len(res.Removed) != 0 || len(res.Failed) != 0 {
+		t.Errorf("got %+v", res)
+	}
+	if out := r.git(r.app, "worktree", "list"); !strings.Contains(out, "gone") {
+		t.Errorf("git forgot the worktree: %s", out)
+	}
+	if p := buildProjectsReport(r.data).Projects[0]; p.Status != "attention" {
+		t.Errorf("commits on no branch need attention: %+v", p.Issues)
 	}
 }
 

@@ -7,7 +7,7 @@ const sq = (s) => (/^[\w@%+=:,./~-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`
 export function leftovers(p) {
   return {
     branches: (p.branches || []).filter((b) => b.leftover).map((b) => b.name),
-    worktrees: (p.worktrees || []).filter((w) => w.missing && !w.locked).length,
+    worktrees: (p.worktrees || []).filter((w) => w.forget).length,
   };
 }
 

@@ -100,6 +100,9 @@ type ProjectWorktree struct {
 	Branch      string `json:"branch,omitempty"`
 	Missing     bool   `json:"missing,omitempty"` // folder is gone; `git worktree prune` forgets it
 	Locked      bool   `json:"locked,omitempty"`
+	Commit      string `json:"commit,omitempty"`
+	Unsaved     bool   `json:"unsaved,omitempty"` // missing, and its commit is on no branch, tag or remote
+	Forget      bool   `json:"forget,omitempty"`  // a tidy-up makes git forget it (projects_tidy.go)
 	ChangeCount int    `json:"changeCount"`
 }
 
@@ -313,7 +316,14 @@ func inspectProject(dir string, localOnly bool) Project {
 		}
 	}
 
-	remotes := gitLines(dir, "remote")
+	remoteList, err := pgit(dir, "remote")
+	if err != nil {
+		p.Error = err.Error()
+		p.Status = "attention"
+		p.Issues = append(p.Issues, ProjectIssue{"warning", "error", "git remote failed: " + err.Error()})
+		return p
+	}
+	remotes := strings.Fields(remoteList)
 	if len(remotes) > 0 {
 		r := "origin"
 		if !contains(remotes, "origin") {
@@ -452,6 +462,7 @@ func listWorktrees(dir string) []ProjectWorktree {
 			wts[i].ChangeCount = len(strings.Split(out, "\n"))
 		}
 	}
+	markForgettable(dir, wts)
 	return wts
 }
 
@@ -463,6 +474,8 @@ func parseWorktrees(out string) []ProjectWorktree {
 			switch {
 			case strings.HasPrefix(l, "worktree "):
 				wt.Path = strings.TrimPrefix(l, "worktree ")
+			case strings.HasPrefix(l, "HEAD "):
+				wt.Commit = strings.TrimPrefix(l, "HEAD ")
 			case strings.HasPrefix(l, "branch "):
 				wt.Branch = strings.TrimPrefix(strings.TrimPrefix(l, "branch "), "refs/heads/")
 			case strings.HasPrefix(l, "prunable"):
@@ -491,7 +504,7 @@ func listBranches(dir, defName, defRef string, hasRemote bool, wts []ProjectWork
 	}
 	inWorktree := map[string]string{}
 	for _, wt := range wts {
-		if wt.Branch != "" && (!wt.Missing || wt.Locked) { // nobody is using a folder that is gone
+		if wt.Branch != "" && !wt.Forget {
 			inWorktree[wt.Branch] = wt.Path
 		}
 	}
@@ -505,15 +518,18 @@ func listBranches(dir, defName, defRef string, hasRemote bool, wts []ProjectWork
 		b.Gone = strings.Contains(f[2], "gone")
 		b.Ahead, b.Behind = parseTrack(f[2])
 		b.Merged = merged[b.Name] && b.Name != defName
-		pushed := true // without a remote, merged says enough
+		remote := remoteNone
 		if hasRemote {
 			n, err := pgit(dir, "rev-list", "--count", "refs/heads/"+b.Name, "--not", "--remotes")
 			if err == nil {
 				b.Unpushed, err = strconv.Atoi(strings.TrimSpace(n))
 			}
-			pushed = err == nil
+			remote = remoteUnknown
+			if err == nil {
+				remote = remoteChecked
+			}
 		}
-		b.Leftover = leftover(b, defName, pushed)
+		b.Leftover = leftover(b, defName, remote)
 		branches = append(branches, b)
 	}
 	// Default branch first, then the current one, then newest first.
@@ -558,9 +574,11 @@ func projectIssues(p Project, hasRemote, localOnly bool) []ProjectIssue {
 			add("warning", "unpushed", "%s on no remote (%s)", plural(total, "commit"), strings.Join(unpushed, ", "))
 		}
 	}
-	var wtChanged, wtMissing []string
+	var wtChanged, wtMissing, wtUnsaved []string
 	for _, wt := range p.Worktrees {
-		if wt.Missing {
+		if wt.Unsaved {
+			wtUnsaved = append(wtUnsaved, wt.Commit[:min(len(wt.Commit), 10)])
+		} else if wt.Missing {
 			wtMissing = append(wtMissing, filepath.Base(wt.Path))
 		} else if wt.ChangeCount > 0 {
 			wtChanged = append(wtChanged, fmt.Sprintf("%s (%s)", filepath.Base(wt.Path), plural(wt.ChangeCount, "file")))
@@ -568,6 +586,9 @@ func projectIssues(p Project, hasRemote, localOnly bool) []ProjectIssue {
 	}
 	if len(wtChanged) > 0 {
 		add("warning", "worktree-changes", "Uncommitted changes in %s: %s", plural(len(wtChanged), "worktree"), strings.Join(wtChanged, ", "))
+	}
+	if len(wtUnsaved) > 0 {
+		add("warning", "worktree-unsaved", "%s whose folder is gone, with commits on no branch. To keep them, run git branch with a new name and the commit: %s", plural(len(wtUnsaved), "worktree"), strings.Join(wtUnsaved, ", "))
 	}
 	if p.Behind > 0 {
 		add("information", "behind", "%s behind %s at the last fetch: pull", plural(p.Behind, "commit"), p.Upstream)
