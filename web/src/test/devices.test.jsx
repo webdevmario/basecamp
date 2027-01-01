@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
+import DeviceHistory, { historyDays } from "../DeviceHistory";
 import DevicesView, {
   DeviceDialog,
   deviceName,
@@ -210,4 +211,45 @@ test("a device that gives no name shows the router's name for it, and its own na
   const named = html(report([device("a", { routerName: "Example-Bike", called: "Bike" })]));
   expect(named).toContain("Calls itself Bike");
   expect(named).not.toContain("Example-Bike");
+});
+
+const stay = (from, to) => ({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
+
+test("the history has a bar for each day the checks ran, with the time at home", () => {
+  const now = new Date(2026, 0, 5, 18, 0).getTime();
+  const checks = [stay(new Date(2026, 0, 3, 12, 0), now)];
+  const stays = [stay(new Date(2026, 0, 4, 12, 0), new Date(2026, 0, 4, 18, 30))];
+  const days = historyDays(stays, checks, now);
+  expect(days.map((d) => [d.label, d.howLong])).toEqual([
+    ["Today", "Not home"],
+    ["Sun", "6 h 30 min"],
+    ["Sat", "Not home"],
+  ]);
+  expect(days[1].home[0].left).toBe(50);
+  expect(days[1].times).toBe("12:00 PM to 6:30 PM");
+  expect(historyDays(checks, checks, now).map((d) => d.howLong)).toEqual(["All day", "All day", "All day"]);
+  expect(historyDays(stays, [], now)).toEqual([]);
+  const gap = [stay(checks[0].from, new Date(2026, 0, 4, 2, 0)), stay(new Date(2026, 0, 4, 9, 0), now)];
+  const shown = (c) => renderToStaticMarkup(<DeviceHistory stays={stays} checks={c} now={now} />);
+  expect(shown(gap)).toContain("basecamp wasn’t checking");
+  expect(shown(checks)).not.toContain("basecamp wasn’t checking");
+});
+
+test("an unnamed device says which of yours it moves with", () => {
+  const phone = device("p", { name: "Phone", mine: true });
+  const watch = device("w", { name: "Watch", mine: true });
+  const d = device("a", {
+    with: [
+      { id: "p", times: 4, of: 5 },
+      { id: "gone", times: 4, of: 5 },
+    ],
+    turns: [],
+  });
+  expect(html(report([d, phone]))).toContain("Comes and goes with Phone<");
+  expect(dialog(d, [d, phone])).toContain("Phone (4 of 5 times)");
+  const turns = device("b", { with: d.with, turns: [{ id: "w", times: 3, of: 4 }] });
+  expect(html(report([turns, phone, watch]))).toContain("Takes turns with Watch<");
+  expect(dialog(turns, [turns, phone, watch])).toContain(
+    "Watch (3 of 4 times). They could be the same device.",
+  );
 });
