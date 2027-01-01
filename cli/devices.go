@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -185,6 +186,9 @@ func devicesNotification(ids []string, all map[string]seenDevice) notification {
 		what := "Unknown device"
 		if d.Maker != "" {
 			what = d.Maker + " device"
+		}
+		if name := cmp.Or(d.Called, d.Link.Name); name != "" {
+			what += " called " + name
 		}
 		lines[i] = fmt.Sprintf("%s (%s)", what, d.IP)
 	}

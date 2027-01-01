@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cleanupCommands, projectsCount, summaryLine } from "../ProjectsView";
+import { branchesToShow } from "../ProjectDetail";
+import { restCommands, tidyWords, toTidy } from "../projectTidy";
+import { projectsCount, summaryLine } from "../ProjectsView";
 
 const repo = (over = {}) => ({
   name: "app",
@@ -16,53 +18,64 @@ const repo = (over = {}) => ({
   ...over,
 });
 
-describe("cleanupCommands", () => {
-  it("deletes only merged or remote-backed branches, never the current one", () => {
-    const cmds = cleanupCommands(
-      repo({
-        branches: [
-          { name: "main", current: true, merged: false, unpushed: 0 },
-          { name: "done", merged: true, unpushed: 0 },
-          { name: "gone-but-pushed", gone: true, merged: false, unpushed: 0 },
-          { name: "gone-with-work", gone: true, merged: false, unpushed: 2 },
-          { name: "wip", merged: false, unpushed: 3 },
-        ],
-      }),
-    );
-    expect(cmds[0]).toBe("git -C /p/app branch -d done");
-    expect(cmds[1]).toMatch(/^git -C \/p\/app branch -D gone-but-pushed /);
-    expect(cmds.join("\n")).not.toMatch(/gone-with-work|wip/);
+describe("toTidy", () => {
+  it("lists only what the server says is left over, and skips tidy repos", () => {
+    const branches = [
+      { name: "main", current: true },
+      { name: "done", merged: true, leftover: true },
+      { name: "in-use", merged: true, worktree: "/tmp/in-use" },
+    ];
+    const worktrees = [
+      { path: "/tmp/gone", missing: true, forget: true },
+      { path: "/tmp/usb", missing: true, locked: true },
+    ];
+    expect(toTidy([repo(), repo({ name: "b", branches, worktrees })])).toEqual([
+      { name: "b", path: "/p/app", branches: ["done"], worktrees: 1 },
+    ]);
   });
+  it("says it in words", () => {
+    expect(tidyWords(1, 0)).toBe("1 branch");
+    expect(tidyWords(34, 1)).toBe("34 branches and 1 missing worktree");
+  });
+});
 
-  it("removes clean worktrees on merged branches and prunes missing ones", () => {
-    const cmds = cleanupCommands(
-      repo({
-        branches: [
-          { name: "a", merged: true, unpushed: 0 },
-          { name: "b", merged: false, unpushed: 1 },
-          { name: "c", merged: true, unpushed: 0 },
-        ],
-        worktrees: [
-          { path: "/tmp/my wt", branch: "a", changeCount: 0 },
-          { path: "/tmp/b", branch: "b", changeCount: 0 },
-          { path: "/tmp/c", branch: "c", missing: true },
-        ],
-      }),
+describe("branchesToShow", () => {
+  it("leaves out finished branches, and the default branch when nothing is up with it", () => {
+    const names = (branches) => branchesToShow(repo({ branches })).map((b) => b.name);
+    expect(names([{ name: "main" }, { name: "done", leftover: true }, { name: "wip", unpushed: 1 }])).toEqual(
+      ["wip"],
     );
-    expect(cmds).toEqual([
-      "git -C /p/app worktree remove '/tmp/my wt' && git -C /p/app branch -d a",
-      "git -C /p/app worktree prune && git -C /p/app branch -d c",
+    expect(names([{ name: "main", unpushed: 2 }])).toEqual(["main"]);
+    expect(names([{ name: "merged", merged: true, worktree: "/tmp/w" }])).toEqual([]);
+  });
+});
+
+describe("restCommands", () => {
+  it("removes clean worktrees on merged branches, never locked, changed or unmerged ones", () => {
+    const branches = [
+      { name: "a", merged: true },
+      { name: "b", merged: false },
+    ];
+    const worktrees = [
+      { path: "/tmp/my wt", branch: "a", changeCount: 0 },
+      { path: "/tmp/b", branch: "b", changeCount: 0 },
+      { path: "/tmp/changed", branch: "a", changeCount: 1 },
+      { path: "/tmp/locked", branch: "a", changeCount: 0, locked: true },
+      { path: "/tmp/gone", branch: "a", changeCount: 0, missing: true },
+    ];
+    expect(restCommands(repo({ branches, worktrees }))).toEqual([
+      "git -C /p/app worktree remove '/tmp/my wt'",
     ]);
   });
 
   it("pulls only a clean default branch that is behind", () => {
-    expect(cleanupCommands(repo({ behind: 2 }))).toEqual(["git -C /p/app pull --ff-only"]);
-    expect(cleanupCommands(repo({ behind: 2, changeCount: 1 }))).toEqual([]);
-    expect(cleanupCommands(repo({ behind: 2, branch: "feature" }))).toEqual([]);
+    expect(restCommands(repo({ behind: 2 }))).toEqual(["git -C /p/app pull --ff-only"]);
+    expect(restCommands(repo({ behind: 2, changeCount: 1 }))).toEqual([]);
+    expect(restCommands(repo({ behind: 2, branch: "feature" }))).toEqual([]);
   });
 
   it("has nothing for a folder that is not a repo", () => {
-    expect(cleanupCommands({ git: false, path: "/p/x" })).toEqual([]);
+    expect(restCommands({ git: false, path: "/p/x" })).toEqual([]);
   });
 });
 

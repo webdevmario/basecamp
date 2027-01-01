@@ -26,25 +26,26 @@ type DevicesReport struct {
 }
 
 type Device struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"` // this-mac, router or device
-	Name      string `json:"name"`
-	Mine      bool   `json:"mine"`
-	New       bool   `json:"new"` // joined after the first check, and not marked as the user's yet
-	Connected bool   `json:"connected"`
-	MAC       string `json:"mac"`
-	IP        string `json:"ip"`
-	Maker     string `json:"maker"`
-	Called    string `json:"called"` // the name it gives itself
-	Page      bool   `json:"page"`   // it has a web page at its home address
-	Private   bool   `json:"private"`
-	Extender  bool   `json:"extender"` // on the network through a Wi-Fi extender; mac is empty when that hides it
-	Wired     bool   `json:"wired"`
-	Network   string `json:"network"` // the Wi-Fi network it is on, empty when the router doesn't say
-	Band      string `json:"band"`    // such as "5 GHz"
-	FirstSeen string `json:"firstSeen"`
-	LastSeen  string `json:"lastSeen"`
-	Baseline  bool   `json:"baseline"`
+	ID         string `json:"id"`
+	Kind       string `json:"kind"` // this-mac, router or device
+	Name       string `json:"name"`
+	Mine       bool   `json:"mine"`
+	New        bool   `json:"new"` // joined after the first check, and not marked as the user's yet
+	Connected  bool   `json:"connected"`
+	MAC        string `json:"mac"`
+	IP         string `json:"ip"`
+	Maker      string `json:"maker"`
+	Called     string `json:"called"` // the name it gives itself
+	Page       bool   `json:"page"`   // it has a web page at its home address
+	Private    bool   `json:"private"`
+	Extender   bool   `json:"extender"` // on the network through a Wi-Fi extender; mac is empty when that hides it
+	Wired      bool   `json:"wired"`
+	Network    string `json:"network"`    // the Wi-Fi network it is on, empty when the router doesn't say
+	Band       string `json:"band"`       // such as "5 GHz"
+	RouterName string `json:"routerName"` // what the router calls it, which can be a guess
+	FirstSeen  string `json:"firstSeen"`
+	LastSeen   string `json:"lastSeen"`
+	Baseline   bool   `json:"baseline"`
 
 	Addresses []DeviceAddress `json:"addresses"` // every address it uses, the first one known first
 }
@@ -298,7 +299,7 @@ func reportDevice(id string, addresses []string, snap devicesSnapshot, n namedDe
 	}
 	d := Device{ID: id, Kind: "device", Name: n.Name, Mine: n.Mine, Connected: s.LastSeen == snap.CheckedAt,
 		MAC: s.MAC, IP: s.IP, Maker: s.Maker, Called: s.Called, Page: s.Page, Private: privateMAC(s.MAC), Extender: s.Extender != "",
-		Wired: s.Link.Wired, Network: s.Link.Network, Band: s.Link.Band,
+		Wired: s.Link.Wired, Network: s.Link.Network, Band: s.Link.Band, RouterName: s.Link.Name,
 		FirstSeen: first.FirstSeen, LastSeen: s.LastSeen, Baseline: first.Baseline}
 	for _, a := range addresses {
 		e := snap.Devices[a]

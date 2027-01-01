@@ -918,26 +918,89 @@ pre.code {
   gap: 1rem;
   align-items: center;
 }
-/* Projects: status | repo | summary | last commit | note | toggle */
+/* Projects: status | repo | summary | last commit | toggle */
 .proj-grid {
   display: grid;
-  grid-template-columns: 10rem minmax(11rem, 1fr) minmax(0, 2fr) 8.5rem var(--tap) 1.5rem;
-  grid-template-areas: "badge name info last note chev";
+  grid-template-columns: 10rem minmax(11rem, 1fr) minmax(0, 2fr) 8.5rem 1.5rem;
+  grid-template-areas: "badge name info last chev";
   gap: 1rem;
   align-items: center;
 }
 .proj-indent {
   padding-left: 12.5rem;
 }
+.proj-detail {
+  padding-top: 0.25rem;
+  padding-right: 1.5rem;
+  padding-bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.proj-issues {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.proj-issues li {
+  display: flex;
+  gap: 0.75rem;
+}
+.proj-changes {
+  max-height: 16rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.proj-fold {
+  border-top: 1px solid var(--stroke-weak);
+}
+.proj-fold summary {
+  min-height: var(--tap);
+  line-height: var(--tap);
+  color: var(--text-weak);
+}
+.proj-fold-body {
+  padding-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.proj-fold-body > :is(.tiny, .code) {
+  width: 100%;
+}
+.proj-names {
+  overflow-wrap: anywhere;
+}
+.tidy-list {
+  list-style: none;
+  padding: 0;
+  max-height: 20rem;
+  overflow: auto;
+  margin-bottom: 1.5rem;
+}
+.tidy-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--stroke-weak);
+  font-size: var(--text-tiny);
+  overflow-wrap: anywhere;
+}
 /* Between phone and wide desktop the summary gets its own line under the repo name */
 @media (min-width: 768px) and (max-width: 1279px) {
   .proj-grid {
-    grid-template-columns: 10rem minmax(0, 1fr) 8.5rem var(--tap) 1.5rem;
-    grid-template-areas: "badge name last note chev" ". info info note chev";
+    grid-template-columns: 10rem minmax(0, 1fr) 8.5rem 1.5rem;
+    grid-template-areas: "badge name last chev" ". info info chev";
     row-gap: 0.25rem;
   }
   .proj-grid.grid-head {
-    grid-template-areas: "badge name last note chev";
+    grid-template-areas: "badge name last chev";
   }
   .proj-grid.grid-head > :nth-child(3) {
     display: none;
@@ -1326,6 +1389,8 @@ pre.code {
 }
 .b-last {
   grid-area: blast;
+  text-align: right;
+  white-space: nowrap;
 }
 .pkg-grid {
   display: grid;
@@ -1488,8 +1553,8 @@ pre.code {
     padding: 1.5rem 1rem 3rem;
   }
   .proj-grid {
-    grid-template-columns: minmax(0, 1fr) auto var(--tap);
-    grid-template-areas: "name name note" "badge last note" "info info info";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name name" "badge last" "info info";
   }
   .proj-grid .a-chev {
     display: none;
@@ -1644,8 +1709,8 @@ pre.code {
     padding-left: 1rem;
   }
   .proj-grid {
-    grid-template-columns: minmax(0, 1fr) auto var(--tap);
-    grid-template-areas: "name name note" "badge last last" "info info info";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name name" "badge last" "info info";
     row-gap: 0.5rem;
   }
   .proj-grid .a-chev {

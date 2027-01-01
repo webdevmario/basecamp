@@ -124,6 +124,7 @@ function DeviceRow({ d, now, onOpen }) {
   const network = deviceNetwork(d);
   const about = [
     !d.mine && d.called && `Calls itself ${d.called}`,
+    !d.mine && !d.called && d.routerName && `Your router calls it ${d.routerName}`,
     !d.mine && d.private && "Hides its maker",
   ].filter(Boolean);
   return (
@@ -167,6 +168,7 @@ function deviceFacts(d, now) {
   return [
     ["Status", d.connected ? "On now" : `Last seen ${timeAgo(d.lastSeen, now)}`],
     ["Calls itself", d.called && <span className="mono">{d.called}</span>],
+    ["Router’s name", !d.called && d.routerName && <span className="mono">{d.routerName}</span>],
     ["Maker", maker],
     ["Home address", d.ip],
     ["Hardware address", mac],

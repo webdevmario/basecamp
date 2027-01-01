@@ -90,6 +90,7 @@ live scan and notes.
 | `POST /api/dotfiles/save` | Save changed configs, commit and push (needs an `X-Basecamp` header) |
 | `GET /jobs.json` | The latest jobs report (Jobs tab) |
 | `GET /api/projects` | The Projects page: every repo, checked live (about a second) |
+| `POST /api/projects/tidy` | Remove finished branches from one repo (`{"path"}`) or all (`{}`); needs the `X-Basecamp` header |
 | `GET /api/board` | The Board page: your notes files and repos, read live (about a second and a half) |
 | `GET /api/jobs/status` | One green/red answer for Springboard, CORS open |
 | `GET /api/watch` | The Changes page: protections, the changes to review, and what was accepted |
@@ -135,10 +136,10 @@ live scan and notes.
   through Apple's or Google's push service, which sees when one is sent and to which phone, not what it says.
 - **Projects** (`/#projects`): every git repo in your project folders, and the work in it that
   exists only on this Mac: uncommitted changes (in the checkout or any worktree), commits on no
-  remote, repos with no remote, folders not in git. It also lists what to tidy (merged branches,
-  worktrees on merged branches or whose folder is gone, stashes, a branch behind its remote) with
-  terminal commands that only remove what is merged or already on a remote. Read-only and offline:
-  basecamp never fetches, commits or deletes. Say where the repos are in
+  remote, repos with no remote, folders not in git. **Tidy up** removes what finished work left behind: branches
+  whose every commit is on the default branch or a remote, and worktrees whose folder is gone. It never touches
+  files, stashes, remotes or a branch that is checked out. The rest comes as terminal commands. The check is
+  offline: basecamp never fetches or commits. Say where the repos are in
   `~/.basecamp/projects-config.json`:
 
   ```json
