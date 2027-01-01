@@ -253,3 +253,15 @@ test("an unnamed device says which of yours it moves with", () => {
     "Watch (3 of 4 times). They could be the same device.",
   );
 });
+
+test("a device that wasn't home while basecamp kept history says when it was last here, without a chart", () => {
+  const now = new Date(2026, 0, 5, 18, 0).getTime();
+  const checks = [stay(new Date(2026, 0, 5, 10, 0), now)];
+  const lastSeen = new Date(2026, 0, 4, 18, 28).toISOString();
+  const shown = (stays) =>
+    renderToStaticMarkup(<DeviceHistory stays={stays} checks={checks} lastSeen={lastSeen} now={now} />);
+  expect(shown([])).toContain("Last here Sunday, Jan 4, 6:28 PM.");
+  expect(shown([])).not.toContain("<li>");
+  expect(shown(checks)).toContain("<li>");
+  expect(shown(checks)).toContain("started keeping this history on Monday, Jan 5, at 10:00 AM.");
+});

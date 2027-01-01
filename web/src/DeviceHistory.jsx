@@ -5,6 +5,8 @@ const DAYS = 7;
 const MINUTE = 60_000;
 const CHECK_EVERY = 15 * MINUTE;
 
+const date = (ms) =>
+  new Date(ms).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 const clock = (ms) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
 function midnight(now, daysAgo) {
@@ -61,9 +63,20 @@ const Parts = ({ parts, className }) =>
     <span key={p.left} className={className} style={{ left: `${p.left}%`, width: `${p.width}%` }} />
   ));
 
-export default function DeviceHistory({ stays = [], checks = [], now }) {
+export default function DeviceHistory({ stays = [], checks = [], lastSeen, now }) {
   const days = historyDays(stays, checks, now);
   if (!days.length) return null;
+  const seen = Date.parse(lastSeen);
+  if (!days.some((d) => d.home.length)) {
+    return (
+      <section className="dev-history" aria-label="When it was home">
+        <h3 className="label">When it was home</h3>
+        <p>
+          Last here {date(seen)}, {clock(seen)}.
+        </p>
+      </section>
+    );
+  }
   const since = Date.parse(checks[0].from);
   const gaps = days.some((d) => d.checked.length > 1);
   return (
@@ -71,12 +84,16 @@ export default function DeviceHistory({ stays = [], checks = [], now }) {
       <h3 className="label">When it was home</h3>
       {since > midnight(now, DAYS - 1) && (
         <p className="hint">
-          Recorded since{" "}
-          {new Date(since).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })},{" "}
-          {clock(since)}.
+          basecamp started keeping this history on {date(since)}, at {clock(since)}.
         </p>
       )}
       {gaps && <p className="hint">Blank parts: basecamp wasn’t checking.</p>}
+      <p className="dev-key weak">
+        <span className="dev-home" aria-hidden="true" />
+        Home
+        <span className="dev-checked" aria-hidden="true" />
+        Not home
+      </p>
       <ul>
         {days.map((d) => (
           <li key={d.key}>
@@ -93,8 +110,11 @@ export default function DeviceHistory({ stays = [], checks = [], now }) {
         ))}
       </ul>
       <div className="dev-hours weak" aria-hidden="true">
-        <span>12 AM</span>
-        <span>Noon</span>
+        <div>
+          <span>12 AM</span>
+          <span>Noon</span>
+          <span>12 AM</span>
+        </div>
       </div>
     </section>
   );

@@ -1310,12 +1310,26 @@ pre.code {
 .dev-home {
   background: var(--text-success);
 }
-/* Both labels share the bar's column, each under its part of the day */
-.dev-hours span {
-  grid-area: 1 / 2;
+/* Under the bar: its start, middle and end */
+.dev-hours > div {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
 }
-.dev-hours span + span {
-  padding-left: 50%;
+.dev-key {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  font-size: var(--text-tiny);
+}
+.dev-key span {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.25rem;
+}
+.dev-key span + span {
+  margin-left: 0.75rem;
 }
 .dev-addresses {
   margin-bottom: 1.5rem;

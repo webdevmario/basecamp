@@ -288,7 +288,9 @@ export function DeviceDialog({ d, devices = [], checks, now, onClose, onSaved })
             </Fragment>
           ))}
         </dl>
-        {d.kind === "device" && <DeviceHistory stays={d.stays} checks={checks} now={now} />}
+        {d.kind === "device" && (
+          <DeviceHistory stays={d.stays} checks={checks} lastSeen={d.lastSeen} now={now} />
+        )}
         <DeviceAddresses
           d={d}
           now={now}
